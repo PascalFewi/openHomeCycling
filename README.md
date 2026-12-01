@@ -4,7 +4,7 @@ Open-source indoor cycling on real Swiss roads.
 
 Pair a smart trainer with your browser and ride any road in Switzerland on the official swisstopo map. The trainer gets harder when the road climbs. Build structured workouts, share them, and host the whole thing yourself.
 
-**Status: planning.** There is no runnable code yet. See the roadmap for what is being built and in what order.
+**Status: foundation (milestone 0).** The workspace builds and tests, but there is nothing to ride yet. See the roadmap for what is being built and in what order, and [CONTRIBUTING.md](CONTRIBUTING.md) to run it locally.
 
 ## What it will do
 

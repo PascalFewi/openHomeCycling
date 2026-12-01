@@ -6,104 +6,104 @@ Scope: **1.0** means required for the first release. **Later** means planned but
 
 ## Trainer and sensors
 
-| ID | Requirement | Scope | Milestone |
-| --- | --- | --- | --- |
-| TRN-1 | Pair a smart trainer over Bluetooth FTMS from the browser and read power, cadence and speed. | 1.0 | M2 |
-| TRN-2 | Send the current road gradient to the trainer (simulation mode), so climbs are harder and descents easier. | 1.0 | M2, M3 |
-| TRN-3 | ERG mode: the trainer holds a target power set by the workout. | 1.0 | M2, M4 |
-| TRN-4 | Heart-rate straps and standalone power meters over their standard Bluetooth services. | 1.0 | M2 |
-| TRN-5 | Trainer difficulty (share of real gradient applied), gradient smoothing, and a maximum-grade cap. | 1.0 | M3 |
-| TRN-6 | Simulated trainer for development, automated tests and trying the app without hardware. | 1.0 | M1 |
-| TRN-7 | Recover from a dropped connection: auto-pause, retry, resume. | 1.0 | M2 |
-| TRN-8 | FE-C over Bluetooth, Wahoo legacy protocol, ANT+. | Later | |
+| ID    | Requirement                                                                                                | Scope | Milestone |
+| ----- | ---------------------------------------------------------------------------------------------------------- | ----- | --------- |
+| TRN-1 | Pair a smart trainer over Bluetooth FTMS from the browser and read power, cadence and speed.               | 1.0   | M2        |
+| TRN-2 | Send the current road gradient to the trainer (simulation mode), so climbs are harder and descents easier. | 1.0   | M2, M3    |
+| TRN-3 | ERG mode: the trainer holds a target power set by the workout.                                             | 1.0   | M2, M4    |
+| TRN-4 | Heart-rate straps and standalone power meters over their standard Bluetooth services.                      | 1.0   | M2        |
+| TRN-5 | Trainer difficulty (share of real gradient applied), gradient smoothing, and a maximum-grade cap.          | 1.0   | M3        |
+| TRN-6 | Simulated trainer for development, automated tests and trying the app without hardware.                    | 1.0   | M1        |
+| TRN-7 | Recover from a dropped connection: auto-pause, retry, resume.                                              | 1.0   | M2        |
+| TRN-8 | FE-C over Bluetooth, Wahoo legacy protocol, ANT+.                                                          | Later |           |
 
 ## Engine
 
-| ID | Requirement | Scope | Milestone |
-| --- | --- | --- | --- |
-| ENG-1 | Speed from power using gravity, rolling resistance, air drag, drivetrain loss, total mass and inertia. | 1.0 | M1 |
-| ENG-2 | Position is distance along a road, independent of any renderer. | 1.0 | M1, M6 |
-| ENG-3 | Fixed time step, deterministic, runs without a browser. | 1.0 | M1 |
-| ENG-4 | Ride lifecycle: start, pause, auto-pause, resume, finish. | 1.0 | M1 |
-| ENG-5 | Record every ride and export FIT (GPX as fallback). | 1.0 | M1, M3 |
-| ENG-6 | Ride modes: route, free ride, structured workout. | 1.0 | M3, M4, M6 |
-| ENG-7 | Drafting, wind, bike selection. | Later | |
+| ID    | Requirement                                                                                            | Scope | Milestone  |
+| ----- | ------------------------------------------------------------------------------------------------------ | ----- | ---------- |
+| ENG-1 | Speed from power using gravity, rolling resistance, air drag, drivetrain loss, total mass and inertia. | 1.0   | M1         |
+| ENG-2 | Position is distance along a road, independent of any renderer.                                        | 1.0   | M1, M6     |
+| ENG-3 | Fixed time step, deterministic, runs without a browser.                                                | 1.0   | M1         |
+| ENG-4 | Ride lifecycle: start, pause, auto-pause, resume, finish.                                              | 1.0   | M1         |
+| ENG-5 | Record every ride and export FIT (GPX as fallback).                                                    | 1.0   | M1, M3     |
+| ENG-6 | Ride modes: route, free ride, structured workout.                                                      | 1.0   | M3, M4, M6 |
+| ENG-7 | Drafting, wind, bike selection.                                                                        | Later |            |
 
 ## Map and elevation
 
-| ID | Requirement | Scope | Milestone |
-| --- | --- | --- | --- |
-| MAP-1 | Show the swisstopo map with the rider's live position, the route ahead and an elevation profile. | 1.0 | M3 |
-| MAP-2 | Roads from OpenStreetMap, filtered to what a bicycle may use. | 1.0 | M6 |
-| MAP-3 | Elevation from swisstopo swissALTI3D. | 1.0 | M3, M6 |
-| MAP-4 | Smoothed gradients with no spikes from terrain noise. | 1.0 | M3, M6 |
-| MAP-5 | Correct elevation on bridges and in tunnels. | 1.0 | M6 |
-| MAP-6 | Free ride on any included road, choosing a direction at each junction. | 1.0 | M6 |
-| MAP-7 | GPX import and A-to-B route planning. | 1.0 | M3, M6 |
-| MAP-8 | Pseudo-3D view: terrain and aerial imagery with a following camera. | 1.0 | M7 |
-| MAP-9 | Attribution for OpenStreetMap, swisstopo and Mapterhorn always visible on the map. | 1.0 | M3 |
-| MAP-10 | Photorealistic segments from Gaussian splats. | Later | |
+| ID     | Requirement                                                                                      | Scope | Milestone |
+| ------ | ------------------------------------------------------------------------------------------------ | ----- | --------- |
+| MAP-1  | Show the swisstopo map with the rider's live position, the route ahead and an elevation profile. | 1.0   | M3        |
+| MAP-2  | Roads from OpenStreetMap, filtered to what a bicycle may use.                                    | 1.0   | M6        |
+| MAP-3  | Elevation from swisstopo swissALTI3D.                                                            | 1.0   | M3, M6    |
+| MAP-4  | Smoothed gradients with no spikes from terrain noise.                                            | 1.0   | M3, M6    |
+| MAP-5  | Correct elevation on bridges and in tunnels.                                                     | 1.0   | M6        |
+| MAP-6  | Free ride on any included road, choosing a direction at each junction.                           | 1.0   | M6        |
+| MAP-7  | GPX import and A-to-B route planning.                                                            | 1.0   | M3, M6    |
+| MAP-8  | Pseudo-3D view: terrain and aerial imagery with a following camera.                              | 1.0   | M7        |
+| MAP-9  | Attribution for OpenStreetMap, swisstopo and Mapterhorn always visible on the map.               | 1.0   | M3        |
+| MAP-10 | Photorealistic segments from Gaussian splats.                                                    | Later |           |
 
 ## Workouts
 
-| ID | Requirement | Scope | Milestone |
-| --- | --- | --- | --- |
-| WKT-1 | Workouts made of steps: steady, ramp, repeats, free ride; targets relative to FTP; cadence targets; text cues. | 1.0 | M4 |
-| WKT-2 | Visual workout builder. | 1.0 | M4 |
-| WKT-3 | Visibility per workout: private, unlisted, public. | 1.0 | M5 |
-| WKT-4 | Library with search and filters. | 1.0 | M5 |
-| WKT-5 | ❤ to save a workout; clone a workout to edit a copy. | 1.0 | M5 |
-| WKT-6 | Import and export ZWO files. | 1.0 | M4 |
-| WKT-7 | Built-in starter workouts, including an FTP test. | 1.0 | M4 |
-| WKT-8 | Training plans across multiple days. | Later | |
+| ID    | Requirement                                                                                                    | Scope | Milestone |
+| ----- | -------------------------------------------------------------------------------------------------------------- | ----- | --------- |
+| WKT-1 | Workouts made of steps: steady, ramp, repeats, free ride; targets relative to FTP; cadence targets; text cues. | 1.0   | M4        |
+| WKT-2 | Visual workout builder.                                                                                        | 1.0   | M4        |
+| WKT-3 | Visibility per workout: private, unlisted, public.                                                             | 1.0   | M5        |
+| WKT-4 | Library with search and filters.                                                                               | 1.0   | M5        |
+| WKT-5 | ❤ to save a workout; clone a workout to edit a copy.                                                           | 1.0   | M5        |
+| WKT-6 | Import and export ZWO files.                                                                                   | 1.0   | M4        |
+| WKT-7 | Built-in starter workouts, including an FTP test.                                                              | 1.0   | M4        |
+| WKT-8 | Training plans across multiple days.                                                                           | Later |           |
 
 ## Accounts and interface
 
-| ID | Requirement | Scope | Milestone |
-| --- | --- | --- | --- |
-| ACC-1 | Local accounts on each instance; the first user is the admin; sign-up open or by invite. | 1.0 | M5 |
-| ACC-2 | Rider profile: weight, FTP, bike weight, maximum heart rate, units. Weight stays private. | 1.0 | M3, M5 |
-| ACC-3 | The app works without an account, storing data in the browser. | 1.0 | M4 |
-| UI-1 | Home, pairing, ride setup, ride HUD, summary, library, builder, history, settings. | 1.0 | M2 to M5 |
-| UI-2 | Clear message on unsupported browsers. | 1.0 | M2 |
-| UI-3 | HUD readable from a bike at two metres; screen stays awake; every ride action has a key. | 1.0 | M3 |
-| UI-4 | English, German, French, Italian. | 1.0 | M7 |
+| ID    | Requirement                                                                               | Scope | Milestone |
+| ----- | ----------------------------------------------------------------------------------------- | ----- | --------- |
+| ACC-1 | Local accounts on each instance; the first user is the admin; sign-up open or by invite.  | 1.0   | M5        |
+| ACC-2 | Rider profile: weight, FTP, bike weight, maximum heart rate, units. Weight stays private. | 1.0   | M3, M5    |
+| ACC-3 | The app works without an account, storing data in the browser.                            | 1.0   | M4        |
+| UI-1  | Home, pairing, ride setup, ride HUD, summary, library, builder, history, settings.        | 1.0   | M2 to M5  |
+| UI-2  | Clear message on unsupported browsers.                                                    | 1.0   | M2        |
+| UI-3  | HUD readable from a bike at two metres; screen stays awake; every ride action has a key.  | 1.0   | M3        |
+| UI-4  | English, German, French, Italian.                                                         | 1.0   | M7        |
 
 ## Hosting and project
 
-| ID | Requirement | Scope | Milestone |
-| --- | --- | --- | --- |
-| HST-1 | Self-host with one Docker command on x86-64 or ARM64. | 1.0 | M5 |
-| HST-2 | Documented HTTPS setup for access beyond `localhost`. | 1.0 | M5 |
-| HST-3 | Prebuilt Swiss road and elevation dataset as a download, with a reproducible build. | 1.0 | M6 |
-| HST-4 | Static build that runs with no server at all. | 1.0 | M3 |
-| HST-5 | MIT licence for code; data licences documented separately. | 1.0 | M0, M6 |
-| HST-6 | CI with lint, type-check and tests on every change. | 1.0 | M0 |
-| PTY-1 | Parties: invite friends, ride together, keep-together mode, group workouts. | Later | |
+| ID    | Requirement                                                                         | Scope | Milestone |
+| ----- | ----------------------------------------------------------------------------------- | ----- | --------- |
+| HST-1 | Self-host with one Docker command on x86-64 or ARM64.                               | 1.0   | M5        |
+| HST-2 | Documented HTTPS setup for access beyond `localhost`.                               | 1.0   | M5        |
+| HST-3 | Prebuilt Swiss road and elevation dataset as a download, with a reproducible build. | 1.0   | M6        |
+| HST-4 | Static build that runs with no server at all.                                       | 1.0   | M3        |
+| HST-5 | MIT licence for code; data licences documented separately.                          | 1.0   | M0, M6    |
+| HST-6 | CI with lint, type-check and tests on every change.                                 | 1.0   | M0        |
+| PTY-1 | Parties: invite friends, ride together, keep-together mode, group workouts.         | Later |           |
 
 ## Verification log
 
 What was checked on 2026-12-01, and how. Items marked **open** must be resolved in the milestone named.
 
-| Topic | Finding | How checked |
-| --- | --- | --- |
-| Web Bluetooth support | Chrome and Edge on Windows, macOS, Android, ChromeOS. Linux only behind a flag. Not in Safari or Firefox, with no announced plans. On iOS only through third-party browsers such as Bluefy. | caniuse, MDN, WebBluetoothCG implementation status |
-| Silent reconnect | `getDevices()` is still behind a flag, so each page load needs one user click to pair. | WebBluetoothCG implementation status |
-| Secure context | Web Bluetooth needs HTTPS or `localhost`. Affects self-hosting (HST-2). | MDN |
-| FTMS simulation command | Control Point opcode 0x11 carries wind speed, grade, rolling and wind resistance coefficients; grade resolution 0.01 %. Request Control must precede commands. **Open (M2):** confirm every field size and unit against the specification PDF, not community notes. | Bluetooth SIG FTMS documents, community protocol notes |
-| Trainer protocol coverage | Current Wahoo and Tacx firmware supports FTMS; older units may need vendor protocols. | GoldenCheetah developer thread, Zwift Insider |
-| swisstopo base map | Vector style `ch.swisstopo.lightbasemap.vt` is live and follows the MapLibre style specification. Older style URLs were retired in January 2025. | Live request (HTTP 200), swisstopo docs |
-| swisstopo elevation profile | `profile.json` accepts an LV95 line and returns 2 m model heights. The point `height` service also works. | Live requests |
-| swisstopo fair use | The FAQ states 20 requests per minute on average for REST services; limits were announced as doubled from January 2025. **Open (M3):** read the current terms and size the throttle to them. | geo.admin.ch FAQ and notice |
-| swissALTI3D download | STAC collection `ch.swisstopo.swissalti3d` is live, with 0.5 m and 2 m data in LV95. The metadata licence field reads "proprietary" and points to swisstopo's terms. **Open (M6):** confirm the open-data terms allow redistributing derived elevations, and the exact attribution text. | Live request |
-| Terrain for 3D view | Mapterhorn serves free terrain tiles (terrarium encoding, 512 px) that include swissALTI3D and work with MapLibre. | Live request, Mapterhorn and Protomaps posts |
-| OSM extract | Switzerland extract is roughly 525 to 570 MB. Data is ODbL: attribution and share-alike for derived databases. | Geofabrik, planet.osm.ch |
-| Elevation on roads | Terrain models put bridges on the valley floor and tunnels on the mountain surface; the established fix is interpolation between structure end points, plus smoothing. | geOps write-up, Freiburg thesis, GraphHopper post |
-| Physics model | Standard power balance: gravity, inertia, rolling resistance, air drag, divided by drivetrain efficiency. | Danek, Slawinski and Stanoev (arXiv 2005.04229) |
-| FIT export | `@garmin/fitsdk` 21.223.0 is current on npm; an encoder was added after initially being decode-only. **Open (M3):** confirm the encoder writes a valid activity file. | npm registry, Garmin forum |
-| ZWO format | No official schema exists. A community reference documents the elements. We support a documented subset. | Zwift forum, h4l/zwift-workout-file-reference |
-| Node runtime | Node 24 is LTS until April 2028; Node 26 was due to become LTS in October 2026. `node:sqlite` is release-candidate, not stable. **Open (M0):** pin whichever is active LTS. | Node.js release schedule and docs |
-| Existing projects | Auuki/Flux (AGPL-3.0), bfree, workin and dundring are browser-based trainer apps focused on workouts. None offers real-road riding on national map data or a self-hosted shared library. | GitHub |
+| Topic                       | Finding                                                                                                                                                                                                                                                                                  | How checked                                            |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Web Bluetooth support       | Chrome and Edge on Windows, macOS, Android, ChromeOS. Linux only behind a flag. Not in Safari or Firefox, with no announced plans. On iOS only through third-party browsers such as Bluefy.                                                                                              | caniuse, MDN, WebBluetoothCG implementation status     |
+| Silent reconnect            | `getDevices()` is still behind a flag, so each page load needs one user click to pair.                                                                                                                                                                                                   | WebBluetoothCG implementation status                   |
+| Secure context              | Web Bluetooth needs HTTPS or `localhost`. Affects self-hosting (HST-2).                                                                                                                                                                                                                  | MDN                                                    |
+| FTMS simulation command     | Control Point opcode 0x11 carries wind speed, grade, rolling and wind resistance coefficients; grade resolution 0.01 %. Request Control must precede commands. **Open (M2):** confirm every field size and unit against the specification PDF, not community notes.                      | Bluetooth SIG FTMS documents, community protocol notes |
+| Trainer protocol coverage   | Current Wahoo and Tacx firmware supports FTMS; older units may need vendor protocols.                                                                                                                                                                                                    | GoldenCheetah developer thread, Zwift Insider          |
+| swisstopo base map          | Vector style `ch.swisstopo.lightbasemap.vt` is live and follows the MapLibre style specification. Older style URLs were retired in January 2025.                                                                                                                                         | Live request (HTTP 200), swisstopo docs                |
+| swisstopo elevation profile | `profile.json` accepts an LV95 line and returns 2 m model heights. The point `height` service also works.                                                                                                                                                                                | Live requests                                          |
+| swisstopo fair use          | The FAQ states 20 requests per minute on average for REST services; limits were announced as doubled from January 2025. **Open (M3):** read the current terms and size the throttle to them.                                                                                             | geo.admin.ch FAQ and notice                            |
+| swissALTI3D download        | STAC collection `ch.swisstopo.swissalti3d` is live, with 0.5 m and 2 m data in LV95. The metadata licence field reads "proprietary" and points to swisstopo's terms. **Open (M6):** confirm the open-data terms allow redistributing derived elevations, and the exact attribution text. | Live request                                           |
+| Terrain for 3D view         | Mapterhorn serves free terrain tiles (terrarium encoding, 512 px) that include swissALTI3D and work with MapLibre.                                                                                                                                                                       | Live request, Mapterhorn and Protomaps posts           |
+| OSM extract                 | Switzerland extract is roughly 525 to 570 MB. Data is ODbL: attribution and share-alike for derived databases.                                                                                                                                                                           | Geofabrik, planet.osm.ch                               |
+| Elevation on roads          | Terrain models put bridges on the valley floor and tunnels on the mountain surface; the established fix is interpolation between structure end points, plus smoothing.                                                                                                                   | geOps write-up, Freiburg thesis, GraphHopper post      |
+| Physics model               | Standard power balance: gravity, inertia, rolling resistance, air drag, divided by drivetrain efficiency.                                                                                                                                                                                | Danek, Slawinski and Stanoev (arXiv 2005.04229)        |
+| FIT export                  | `@garmin/fitsdk` 21.223.0 is current on npm; an encoder was added after initially being decode-only. **Open (M3):** confirm the encoder writes a valid activity file.                                                                                                                    | npm registry, Garmin forum                             |
+| ZWO format                  | No official schema exists. A community reference documents the elements. We support a documented subset.                                                                                                                                                                                 | Zwift forum, h4l/zwift-workout-file-reference          |
+| Node runtime                | Node 26 is the active LTS and is pinned in `.nvmrc`. It runs TypeScript files directly, so the server needs no separate runner. `node:sqlite` is release-candidate, not stable. TypeScript is pinned to 6.0 because typescript-eslint does not yet accept TypeScript 7.                  | nodejs.org release index, npm registry (2026-12-02)    |
+| Existing projects           | Auuki/Flux (AGPL-3.0), bfree, workin and dundring are browser-based trainer apps focused on workouts. None offers real-road riding on national map data or a self-hosted shared library.                                                                                                 | GitHub                                                 |
 
 ## Changes from the first draft
 
