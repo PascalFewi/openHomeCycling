@@ -1,0 +1,19 @@
+node_modules/
+dist/
+build/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+*.sqlite
+*.sqlite-*
+*.db
+.DS_Store
+*:Zone.Identifier
+
+# geodata is downloaded or generated, never committed
+data/
+*.pbf
+*.pmtiles
+*.tif
