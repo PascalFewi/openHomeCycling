@@ -1,0 +1,193 @@
+# Roadmap
+
+Last reviewed: 2026-12-01
+
+This is the build order for openHomeCycling. Each milestone ends in something a person can ride or use, and has explicit exit criteria. Requirement IDs (for example `TRN-2`) refer to [REQUIREMENTS.md](REQUIREMENTS.md). Facts we checked against live services or current documentation are listed in [the verification log](REQUIREMENTS.md#verification-log).
+
+## Principles
+
+1. **Ride early.** The riskiest parts are hardware (trainers behave differently) and geodata (elevation is noisy). Both are reached by milestone 3, before any account or library work.
+2. **The engine is a pure library.** No DOM, no network, no clock of its own. It is given time steps and inputs and returns state. That makes it testable, deterministic, and usable later by a server (parties) or a different renderer (splats).
+3. **Local-first.** The app must be fully usable as a static site with no server: pair a trainer, ride, do workouts, export a file. The server adds accounts, sharing and the public library. This keeps the zero-install path alive and makes the server optional.
+4. **Position is not pixels.** A rider's position is `(edge id, metres along edge)` on a road graph. The map is one view of that. Splats can become another without touching the engine.
+5. **Standards before vendors.** Bluetooth FTMS first. Vendor protocols only when a real user with real hardware needs them.
+6. **No copied code from AGPL projects.** Auuki/Flux and others are useful references for behaviour, but this repository is MIT. Protocol knowledge comes from the Bluetooth specifications.
+
+## Architecture
+
+```
+apps/
+  web/         Vite + React PWA. UI, map view, Web Bluetooth transport.
+  server/      Node + Hono + SQLite. Accounts, workout library, ride history. Serves the web build.
+packages/
+  core/        Engine: physics, ride state machine, workout player, route following. Pure TypeScript.
+  trainer/     Device layer: FTMS codec (pure), Web Bluetooth transport, simulated trainer.
+  geo/         LV95/WGS84 conversion, road graph format and reader, elevation smoothing.
+  formats/     ZWO, GPX, FIT import and export.
+tools/
+  swiss-data/  Offline pipeline: OSM extract + swissALTI3D -> road graph dataset.
+```
+
+Stack decisions and why:
+
+| Choice | Reason |
+| --- | --- |
+| TypeScript everywhere, strict mode | One language for engine, client and server. The engine can run in both. |
+| pnpm workspaces | Simple monorepo, no build orchestrator until we need one. |
+| Vite + React | Largest contributor pool. The ride HUD is not framework-sensitive. |
+| MapLibre GL JS | Open source, renders swisstopo vector tiles and 3D terrain natively. |
+| Hono on Node (active LTS, pinned at M0) | Small, standard `Request`/`Response` API, easy to test. |
+| SQLite via better-sqlite3 + Drizzle | One file, no database server to self-host. `node:sqlite` is still release-candidate status. |
+| Vitest, Playwright | Unit tests for the engine and codecs, browser tests with the simulated trainer. |
+| Docker image for the server | One-command self-hosting on PC, NAS or Raspberry Pi. |
+
+## Milestones
+
+### M0. Foundation
+
+Goal: a contributor can clone, install and get a green build in under five minutes.
+
+1. Install Node (active LTS) and pnpm in WSL; pin versions in `.nvmrc` and `packageManager`.
+2. Create the workspace layout above with empty packages that build and test.
+3. Lint, format and type-check config shared from the root (ESLint, Prettier, `tsc --noEmit`).
+4. GitHub Actions: install, lint, type-check, test on every push and pull request.
+5. `CONTRIBUTING.md`, issue templates, and a short architecture note.
+
+Done when: CI is green on `main` and `pnpm dev` serves an empty app shell.
+
+### M1. Engine core, headless
+
+Goal: a simulated rider completes a synthetic course in a test, with believable speeds.
+
+1. Define the core types: `RiderProfile`, `Course` (distance to elevation), `RideInput` (power, cadence, heart rate), `RideState`.
+2. Physics step (`ENG-1`): solve speed from power using gravity, rolling resistance, air drag, drivetrain loss and inertia. Fixed time step, semi-implicit integration, speed clamped at zero.
+3. Ride state machine (`ENG-4`): idle, ready, riding, paused, finished. Auto-pause on zero power and zero speed.
+4. Course follower: distance to elevation and gradient, with look-ahead for the profile display.
+5. Recorder (`ENG-5`): one sample per second in memory, with lap and pause markers.
+6. Simulated trainer (`TRN-6`): scripted power profiles and a simple "rider" that responds to gradient, behind the same interface the real trainer will use.
+7. Tests: flat, steady climb, descent, stop-start. Compare against published reference numbers (for example 250 W, 75 kg rider, flat road, about 35 km/h) within a tolerance. Determinism test: same inputs, identical outputs.
+
+Done when: the test suite covers the cases above and a CLI script prints a ride summary for a scripted power file.
+
+Risk: over-modelling. Drafting, wind and bike choice are out of scope until parties.
+
+### M2. Trainer connection
+
+Goal: a real smart trainer is paired in the browser, shows live power, and changes resistance on command.
+
+1. FTMS codec as pure functions with byte-level tests: Indoor Bike Data parsing (flag-dependent fields), Fitness Machine Feature, Control Point commands and response parsing, Machine Status.
+2. Web Bluetooth transport: device chooser filtered on the Fitness Machine service, connect, subscribe, disconnect handling.
+3. Control sequence: Request Control, Start, then either Set Indoor Bike Simulation Parameters (gradient) or Set Target Power (ERG). Wait for the indication after each write; queue commands; never send faster than the trainer confirms.
+4. Cycling Power and Heart Rate services for standalone sensors (`TRN-4`).
+5. Reconnect logic (`TRN-7`): automatic retry on drop, ride auto-pauses, clear banner. A fresh page load needs one click to re-pair, because browsers do not allow silent reconnection.
+6. Pairing screen and a diagnostics page: raw values, supported features and ranges, manual gradient and target-power sliders.
+7. Hardware test protocol in `docs/`, a checklist anyone can run and report: pair, read power, gradient -5/0/+5/+10 %, ERG 100/200 W, disconnect and recover.
+
+Done when: the checklist passes on at least one physical trainer and the same UI runs against the simulated trainer in Playwright.
+
+Risks:
+- Trainer quirks. Older Wahoo units use a proprietary protocol and some older Tacx units use FE-C over Bluetooth. Mitigation: the device layer is an interface; add drivers when a tester has the hardware.
+- A trainer accepts one Bluetooth connection at a time. Other cycling apps must be closed. The pairing screen says so.
+- Browser support is Chrome and Edge on Windows, macOS, Android and ChromeOS. Linux needs a browser flag. Safari and Firefox do not support Web Bluetooth. This is shown as a plain message, not a broken screen.
+
+### M3. First ride on the Swiss map
+
+Goal: load a GPX route in Switzerland, ride it on the swisstopo map, feel the climbs, and export the ride.
+
+1. Map view (`MAP-1`): MapLibre with the swisstopo Light Base Map vector style, rider marker, route line, follow mode. Attribution shown.
+2. GPX import (`MAP-7`): parse track, convert WGS84 to LV95, resample to even spacing.
+3. Elevation (`MAP-3`): fetch the profile from the swisstopo profile service for the resampled line, cache it in IndexedDB keyed by route hash. Requests are batched and throttled to stay inside fair-use limits.
+4. Gradient pipeline (`MAP-4`, `TRN-5`): smooth elevation over a distance window, compute gradient, apply trainer difficulty and the grade cap, send to the trainer only when it changes by 0.1 % or more and at most about once per second.
+5. Ride HUD (`UI-3`): power, speed, cadence, heart rate, gradient, distance, time, elevation profile with position marker. Keeps the screen awake.
+6. Ride end: summary screen, FIT export with GPX as the fallback (`ENG-5`).
+7. A handful of bundled demo routes (classic Swiss passes) so a new user can ride without finding a GPX file.
+8. Publish the static build to GitHub Pages. HTTPS there makes Bluetooth work with no install.
+
+Done when: a full ride of a bundled route on a real trainer produces a FIT file that uploads cleanly to a third-party platform, and elevation gain is within 5 % of the swisstopo figure for the route.
+
+Risks:
+- Elevation noise makes resistance twitchy. Mitigation: smoothing window and hysteresis are tunable and covered by tests with recorded profiles.
+- The JavaScript FIT encoder is recent. Mitigation: verify it in a spike on day one of this step; fall back to TCX.
+
+### M4. Structured workouts
+
+Goal: build a workout, ride it in ERG mode, and exchange files with other platforms.
+
+1. Workout model (`WKT-1`): steps with duration and target (percentage of FTP, absolute watts, ramp, free ride), repeats, cadence targets, text cues. JSON schema with a version field.
+2. Workout player in the engine: current step, target power, time remaining, skip, extend, intensity bias (plus or minus a percentage).
+3. ERG control: target power to the trainer, with a short ramp between steps; free-ride steps switch back to gradient or a fixed resistance.
+4. Workout HUD: target versus actual power, step list, interval countdown, cues.
+5. Builder UI (`WKT-2`): add, reorder and edit steps, live graph, duration and load estimate.
+6. ZWO import and export (`WKT-6`) for the commonly used elements; unknown elements are reported, not silently dropped.
+7. Local storage for workouts and ride history in IndexedDB, behind a repository interface the server will implement later.
+8. A starter set of built-in workouts, including an FTP ramp test.
+
+Done when: an imported ZWO file rides correctly end to end on a real trainer, and a round trip (import, export, import) is lossless for the supported elements.
+
+### M5. Server, accounts and the library
+
+Goal: someone runs one Docker command at home and gets accounts, a shared workout library and ride history.
+
+1. Server skeleton: Hono, SQLite, migrations, config from environment, health endpoint, serves the web build.
+2. Accounts (`ACC-1`): username and password with a modern hash, session cookies, first user becomes admin, sign-up by invite link or open, set by the admin.
+3. Profile sync: weight, FTP, bike weight, maximum heart rate, units. Weight is never shown to other users.
+4. Workout API (`WKT-3`): create, read, update, delete; visibility private, unlisted or public.
+5. Library (`WKT-4`, `WKT-5`): list, search, filter by duration, load and focus; ❤ to save; clone to edit; sort by saves.
+6. Ride history: upload on finish, list, detail, download.
+7. Client storage switch: signed in means the server is the source of truth; signed out means local storage. One-time "import my local data" on first sign-in.
+8. Docker image (`HST-1`), multi-architecture for x86-64 and ARM64, with a data volume and a backup note.
+9. Self-hosting guide (`HST-2`): local network use, and the HTTPS requirement with two worked options (Cloudflare Tunnel, Tailscale Funnel).
+10. Security pass: rate limiting on sign-in, input validation at the API boundary, CSRF protection, dependency audit in CI.
+
+Done when: a fresh machine goes from `docker run` to two users sharing a public workout, following only the guide.
+
+### M6. Every road in Switzerland
+
+Goal: free ride. Start anywhere in Switzerland, choose turns at junctions, with correct gradients everywhere.
+
+1. Spike first: process one canton end to end to measure dataset size, build time and gradient quality before committing to the format.
+2. Road filter (`MAP-2`): OSM ways a bicycle may legally and sensibly use. Motorways and bicycle-prohibited roads excluded; unpaved surfaces kept and flagged.
+3. Graph build: nodes at junctions, edges with geometry resampled at roughly 10 m, turn restrictions and one-way rules.
+4. Elevation (`MAP-3`): sample swissALTI3D at 2 m from the downloaded tiles.
+5. Bridges and tunnels (`MAP-5`): replace terrain heights with a linear interpolation between the structure's end points.
+6. Smoothing and validation: remove spikes, clamp implausible gradients, compare a set of known climbs against published figures.
+7. Dataset format (`HST-3`): spatially tiled graph in a single range-requestable archive, so a browser loads only the tiles around the rider and any static host can serve it.
+8. Client: graph reader, free-ride mode (`MAP-6`) with turn prompts ahead of each junction and "straight on" as the default, and a start-point picker on the map.
+9. Routing (`MAP-7`): shortest and least-climbing A-to-B on the same graph, in a web worker.
+10. Publish the dataset as a release artefact with licence and attribution files, and a documented rebuild command.
+
+Done when: a free ride over a pass with a tunnel and a bridge shows no gradient spikes, and the route planner returns a cross-country route in a few seconds.
+
+Risks:
+- Dataset size. If the country does not fit a comfortable download, ship per-canton archives.
+- Licensing. The dataset is a derived database of OpenStreetMap and therefore under ODbL, separate from the MIT code. The swisstopo terms for redistributing derived elevation values must be read and confirmed before the first publication.
+
+### M7. Version 1.0
+
+Goal: something a stranger can install and enjoy.
+
+1. Pseudo-3D ride view (`MAP-8`): pitched camera following the rider over 3D terrain with aerial imagery, as an alternative to the flat map.
+2. Translations: English, German, French, Italian (`UI-4`).
+3. Installable PWA with offline support for the app shell and cached routes.
+4. Onboarding: profile, pairing, first ride in three screens.
+5. Accessibility and keyboard control for every ride action.
+6. Performance budget on a mid-range laptop and an Android tablet.
+7. Documentation site, hardware compatibility table fed by the M2 checklist reports, and a 1.0 release.
+
+## After 1.0
+
+Ordered by current intent, not committed:
+
+1. **Parties.** Invite link, lobby, synchronised start, live positions, keep-together mode, group workouts. The server runs the same engine package and relays state over WebSocket. Drafting comes with this.
+2. **Splat integration.** A renderer that plays georeferenced Gaussian splats for road segments that have them and falls back to the map elsewhere. Requires the splat pipeline to output poses in LV95.
+3. **More hardware.** FE-C over Bluetooth, Wahoo legacy protocol, ANT+ through a USB stick.
+4. **iOS.** A native wrapper, since Safari has no Web Bluetooth.
+5. **Integrations.** Automatic upload to training platforms.
+6. **Community workout repository** shared between instances.
+
+## How we work
+
+- Trunk-based: short branches, pull requests, CI must pass.
+- Every milestone step becomes a GitHub issue; the milestone's "done when" is its acceptance test.
+- Each milestone starts by re-checking its external dependencies (browser support, service terms, library versions) and updating the verification log.
+- Engine and codecs are test-first. UI is tested through Playwright with the simulated trainer.
