@@ -30,16 +30,16 @@ tools/
 
 Stack decisions and why:
 
-| Choice | Reason |
-| --- | --- |
-| TypeScript everywhere, strict mode | One language for engine, client and server. The engine can run in both. |
-| pnpm workspaces | Simple monorepo, no build orchestrator until we need one. |
-| Vite + React | Largest contributor pool. The ride HUD is not framework-sensitive. |
-| MapLibre GL JS | Open source, renders swisstopo vector tiles and 3D terrain natively. |
-| Hono on Node (active LTS, pinned at M0) | Small, standard `Request`/`Response` API, easy to test. |
-| SQLite via better-sqlite3 + Drizzle | One file, no database server to self-host. `node:sqlite` is still release-candidate status. |
-| Vitest, Playwright | Unit tests for the engine and codecs, browser tests with the simulated trainer. |
-| Docker image for the server | One-command self-hosting on PC, NAS or Raspberry Pi. |
+| Choice                               | Reason                                                                                      |
+| ------------------------------------ | ------------------------------------------------------------------------------------------- |
+| TypeScript 6 everywhere, strict mode | One language for engine, client and server. Pinned to 6 until the lint tooling supports 7.  |
+| pnpm workspaces                      | Simple monorepo, no build orchestrator until we need one.                                   |
+| Vite + React                         | Largest contributor pool. The ride HUD is not framework-sensitive.                          |
+| MapLibre GL JS                       | Open source, renders swisstopo vector tiles and 3D terrain natively.                        |
+| Hono on Node 26 LTS                  | Small, standard `Request`/`Response` API, easy to test.                                     |
+| SQLite via better-sqlite3 + Drizzle  | One file, no database server to self-host. `node:sqlite` is still release-candidate status. |
+| Vitest, Playwright                   | Unit tests for the engine and codecs, browser tests with the simulated trainer.             |
+| Docker image for the server          | One-command self-hosting on PC, NAS or Raspberry Pi.                                        |
 
 ## Milestones
 
@@ -86,6 +86,7 @@ Goal: a real smart trainer is paired in the browser, shows live power, and chang
 Done when: the checklist passes on at least one physical trainer and the same UI runs against the simulated trainer in Playwright.
 
 Risks:
+
 - Trainer quirks. Older Wahoo units use a proprietary protocol and some older Tacx units use FE-C over Bluetooth. Mitigation: the device layer is an interface; add drivers when a tester has the hardware.
 - A trainer accepts one Bluetooth connection at a time. Other cycling apps must be closed. The pairing screen says so.
 - Browser support is Chrome and Edge on Windows, macOS, Android and ChromeOS. Linux needs a browser flag. Safari and Firefox do not support Web Bluetooth. This is shown as a plain message, not a broken screen.
@@ -106,6 +107,7 @@ Goal: load a GPX route in Switzerland, ride it on the swisstopo map, feel the cl
 Done when: a full ride of a bundled route on a real trainer produces a FIT file that uploads cleanly to a third-party platform, and elevation gain is within 5 % of the swisstopo figure for the route.
 
 Risks:
+
 - Elevation noise makes resistance twitchy. Mitigation: smoothing window and hysteresis are tunable and covered by tests with recorded profiles.
 - The JavaScript FIT encoder is recent. Mitigation: verify it in a spike on day one of this step; fall back to TCX.
 
@@ -159,6 +161,7 @@ Goal: free ride. Start anywhere in Switzerland, choose turns at junctions, with 
 Done when: a free ride over a pass with a tunnel and a bridge shows no gradient spikes, and the route planner returns a cross-country route in a few seconds.
 
 Risks:
+
 - Dataset size. If the country does not fit a comfortable download, ship per-canton archives.
 - Licensing. The dataset is a derived database of OpenStreetMap and therefore under ODbL, separate from the MIT code. The swisstopo terms for redistributing derived elevation values must be read and confirmed before the first publication.
 

@@ -1,0 +1,46 @@
+# Contributing
+
+Thanks for helping. The project is at an early stage, so the most useful things right now are feedback on the [roadmap](docs/ROADMAP.md) and, from milestone 2 on, test reports from real trainers.
+
+## Setup
+
+You need Node 26 (see `.nvmrc`) and pnpm 12.
+
+```bash
+git clone https://github.com/PascalFewi/openHomeCycling.git
+cd openHomeCycling
+pnpm install
+pnpm dev          # web app on http://localhost:5173
+pnpm dev:server   # API server on http://localhost:3000
+```
+
+On Windows, work inside WSL and keep the repository on the Linux filesystem.
+
+## Before you open a pull request
+
+```bash
+pnpm check        # lint, format check, type-check, tests
+```
+
+CI runs the same commands plus a production build of the web app.
+
+## Layout
+
+| Path               | Contents                           | Rule                                                            |
+| ------------------ | ---------------------------------- | --------------------------------------------------------------- |
+| `packages/core`    | Engine                             | Pure TypeScript. No DOM, no Node APIs, no network, no clock.    |
+| `packages/trainer` | Trainer and sensor drivers         | Codecs are pure functions; only transports touch Web Bluetooth. |
+| `packages/geo`     | Coordinates, road graph, elevation | No DOM.                                                         |
+| `packages/formats` | ZWO, GPX, FIT                      | No DOM.                                                         |
+| `apps/web`         | Browser app                        | The only place for UI code.                                     |
+| `apps/server`      | Optional self-hosted server        | The web app must keep working without it.                       |
+
+Packages export their TypeScript source directly; there is no build step between them.
+
+## Ground rules
+
+- Keep pull requests small and tied to one roadmap step or issue.
+- Engine and codec changes come with tests.
+- TypeScript is pinned to 6.x until the lint tooling supports 7.
+- Do not copy code from AGPL or GPL projects. This repository is MIT. Use the Bluetooth specifications and other primary sources for protocol details.
+- Never commit geodata. Datasets are downloaded or generated.
