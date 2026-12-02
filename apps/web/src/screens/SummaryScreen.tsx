@@ -4,10 +4,13 @@ import { Reading } from '../components/devices.tsx';
 import { clock, km, kmh } from '../format.ts';
 import { downloadFit, downloadGpx, type FinishedRide } from '../ride/export.ts';
 
+export type RideSaved =
+  { where: 'browser' | 'account' | 'nowhere' } | { where: 'browser-instead'; reason: string };
+
 export function SummaryScreen(props: {
   ride: FinishedRide;
-  /** Whether the ride was kept in the browser's ride history. */
-  saved: boolean | null;
+  /** Where the ride was kept for Recent rides; null while saving. */
+  saved: RideSaved | null;
   ftpW: number;
   onSetFtp: (ftpW: number) => void;
   onDone: () => void;
@@ -76,9 +79,13 @@ export function SummaryScreen(props: {
         <h2 id="export-heading">Save your ride</h2>
         <p>
           Upload the FIT file to Strava, intervals.icu, TrainingPeaks or Garmin Connect.{' '}
-          {props.saved === true &&
+          {props.saved?.where === 'browser' &&
             'The ride is also kept in this browser under Recent rides on the home screen.'}
-          {props.saved === false &&
+          {props.saved?.where === 'account' &&
+            'The ride is also kept in your account under Recent rides on the home screen.'}
+          {props.saved?.where === 'browser-instead' &&
+            `The ride could not be saved to your account (${props.saved.reason}), so it is kept in this browser instead. Download the FIT file to be safe.`}
+          {props.saved?.where === 'nowhere' &&
             'The ride could not be kept in this browser, so download it before you leave this page.'}
         </p>
         <div className="actions">

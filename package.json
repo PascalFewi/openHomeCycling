@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "pnpm --filter @ohc/web dev",
     "dev:server": "pnpm --filter @ohc/server dev",
-    "build": "pnpm --filter @ohc/web build",
+    "build": "pnpm --filter @ohc/web build && pnpm --filter @ohc/server build",
     "simulate": "node tools/ride-sim/src/main.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -17,7 +17,8 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test",
-    "test:e2e": "pnpm --filter @ohc/web test:e2e"
+    "test:e2e": "pnpm --filter @ohc/web test:e2e",
+    "dev:full": "OHC_API_PROXY=http://localhost:3000 pnpm --parallel --filter @ohc/web --filter @ohc/server dev"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

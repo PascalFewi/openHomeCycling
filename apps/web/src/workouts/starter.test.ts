@@ -1,4 +1,4 @@
-import { validateWorkout, workoutDurationS } from '@ohc/core';
+import { validateWorkout, workoutDurationS, workoutFocus } from '@ohc/core';
 import { parseZwo, writeZwo } from '@ohc/formats';
 import { describe, expect, test } from 'vitest';
 import { STARTER_WORKOUTS } from './starter.ts';
@@ -23,4 +23,19 @@ describe.each(STARTER_WORKOUTS.map((w) => [w.name, w] as const))('%s', (_, worko
 test('ids are unique', () => {
   const ids = STARTER_WORKOUTS.map((w) => w.id);
   expect(new Set(ids).size).toBe(ids.length);
+});
+
+test('each starter workout has the focus its name promises', () => {
+  const focus = Object.fromEntries(STARTER_WORKOUTS.map((w) => [w.name, workoutFocus(w, 250)]));
+  expect(focus).toMatchInlineSnapshot(`
+    {
+      "40/20s": "vo2max",
+      "Endurance hour": "endurance",
+      "FTP ramp test": "test",
+      "Recovery spin": "recovery",
+      "Road sprints": "anaerobic",
+      "Sweet spot 3 × 10": "sweet-spot",
+      "VO2 max 5 × 3": "vo2max",
+    }
+  `);
 });

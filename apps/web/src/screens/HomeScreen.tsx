@@ -1,6 +1,6 @@
 import type { Workout } from '@ohc/core';
 import { prepareRoute } from '@ohc/geo';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { BluetoothNotice, SensorRow, TrainerPanel } from '../components/devices.tsx';
 import { RecentRides } from '../components/RecentRides.tsx';
 import { WorkoutPicker } from '../components/WorkoutPicker.tsx';
@@ -26,16 +26,19 @@ export interface RideChoice {
 }
 
 export function HomeScreen(props: {
+  /** Sign-in or account line, when the app is served by a server. */
+  account: ReactNode;
   session: TrainerSession;
   heartRate: SensorSession<number>;
   settings: Settings;
   updateSettings: (change: Partial<Settings>) => void;
+  settingsError: string | null;
   choice: RideChoice;
   onChoice: (change: Partial<RideChoice>) => void;
   workouts: WorkoutEntry[];
   onWorkoutsChanged: (selectId?: string | null) => void;
   onNewWorkout: () => void;
-  onEditWorkout: (workout: Workout) => void;
+  onEditWorkout: (entry: WorkoutEntry) => void;
   onCopyWorkout: (workout: Workout) => void;
   onStart: (route: RouteSummary | null, workout: Workout | null) => void;
   starting: boolean;
@@ -96,6 +99,8 @@ export function HomeScreen(props: {
         <h1>openHomeCycling</h1>
         <p>Indoor cycling on real Swiss roads.</p>
       </header>
+
+      {props.account}
 
       <BluetoothNotice />
 
@@ -217,6 +222,19 @@ export function HomeScreen(props: {
             max={30}
             onChange={(bikeMassKg) => updateSettings({ bikeMassKg })}
           />
+          <NumberField
+            label="Maximum heart rate (optional)"
+            optional
+            unit="bpm"
+            value={settings.maxHeartRateBpm}
+            min={100}
+            max={230}
+            onChange={(maxHeartRateBpm) =>
+              updateSettings({
+                maxHeartRateBpm: maxHeartRateBpm === null ? null : Math.round(maxHeartRateBpm),
+              })
+            }
+          />
           <label>
             Trainer difficulty: <output>{Math.round(settings.trainerDifficulty * 100)} %</output>
             <input
@@ -236,6 +254,7 @@ export function HomeScreen(props: {
             </small>
           </label>
         </div>
+        {props.settingsError && <p className="notice">{props.settingsError}</p>}
       </section>
 
       <section aria-labelledby="start-heading">
@@ -259,20 +278,34 @@ export function HomeScreen(props: {
   );
 }
 
-function NumberField(props: {
+/**
+ * A number with limits. With a null value the field may be left empty, which sets null;
+ * otherwise it must hold a number.
+ */
+function NumberField<T extends number | null>(props: {
   label: string;
   unit: string;
-  value: number;
+  value: T;
   min: number;
   max: number;
-  onChange: (value: number) => void;
+  optional?: boolean;
+  onChange: (value: T) => void;
 }) {
-  const [text, setText] = useState(String(props.value));
+  const { optional = false } = props;
+  const shown = props.value === null ? '' : String(props.value);
+  const [text, setText] = useState(shown);
+  const input = useRef<HTMLInputElement>(null);
+  // Settings can change from elsewhere (signing in loads the account's); follow them unless
+  // the rider is typing here.
+  useEffect(() => {
+    if (document.activeElement !== input.current) setText(shown);
+  }, [shown]);
   return (
     <label>
       {props.label}
       <span className="number-field">
         <input
+          ref={input}
           type="number"
           inputMode="decimal"
           min={props.min}
@@ -281,11 +314,12 @@ function NumberField(props: {
           value={text}
           onChange={(event) => {
             setText(event.target.value);
+            if (optional && event.target.value === '') return props.onChange(null as T);
             const value = event.target.valueAsNumber;
             if (Number.isFinite(value) && value >= props.min && value <= props.max)
-              props.onChange(value);
+              props.onChange(value as T);
           }}
-          onBlur={() => setText(String(props.value))}
+          onBlur={() => setText(shown)}
         />
         <span>{props.unit}</span>
       </span>

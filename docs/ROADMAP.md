@@ -18,7 +18,7 @@ This is the build order for openHomeCycling. Each milestone ends in something a 
 ```
 apps/
   web/         Vite + React PWA. UI, map view, Web Bluetooth transport.
-  server/      Node + Hono + SQLite. Accounts, workout library, ride history. Serves the web build.
+  server/      Node + Hono + node:sqlite. Accounts, workout library, ride history. Serves the web build.
 packages/
   core/        Engine: physics, ride state machine, workout player, route following. Pure TypeScript.
   trainer/     Device layer: FTMS codec (pure), Web Bluetooth transport, simulated trainer.
@@ -30,16 +30,17 @@ tools/
 
 Stack decisions and why:
 
-| Choice                               | Reason                                                                                      |
-| ------------------------------------ | ------------------------------------------------------------------------------------------- |
-| TypeScript 6 everywhere, strict mode | One language for engine, client and server. Pinned to 6 until the lint tooling supports 7.  |
-| pnpm workspaces                      | Simple monorepo, no build orchestrator until we need one.                                   |
-| Vite + React                         | Largest contributor pool. The ride HUD is not framework-sensitive.                          |
-| MapLibre GL JS                       | Open source, renders swisstopo vector tiles and 3D terrain natively.                        |
-| Hono on Node 26 LTS                  | Small, standard `Request`/`Response` API, easy to test.                                     |
-| SQLite via better-sqlite3 + Drizzle  | One file, no database server to self-host. `node:sqlite` is still release-candidate status. |
-| Vitest, Playwright                   | Unit tests for the engine and codecs, browser tests with the simulated trainer.             |
-| Docker image for the server          | One-command self-hosting on PC, NAS or Raspberry Pi.                                        |
+| Choice                               | Reason                                                                                                                                                                                                  |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript 6 everywhere, strict mode | One language for engine, client and server. Pinned to 6 until the lint tooling supports 7.                                                                                                              |
+| pnpm workspaces                      | Simple monorepo, no build orchestrator until we need one.                                                                                                                                               |
+| Vite + React                         | Largest contributor pool. The ride HUD is not framework-sensitive.                                                                                                                                      |
+| MapLibre GL JS                       | Open source, renders swisstopo vector tiles and 3D terrain natively.                                                                                                                                    |
+| Hono on Node 26 LTS                  | Small, standard `Request`/`Response` API, easy to test.                                                                                                                                                 |
+| SQLite via `node:sqlite`, plain SQL  | One file, no database server, no native add-on to compile, so one image builds for x86-64 and ARM64. Release candidate since Node 25.7; the schema is small enough that an ORM adds more than it saves. |
+| Argon2id via `node:crypto`           | Built into Node since 24.7, so password hashing also needs no native add-on.                                                                                                                            |
+| Vitest, Playwright                   | Unit tests for the engine and codecs, browser tests with the simulated trainer.                                                                                                                         |
+| Docker image for the server          | One-command self-hosting on PC, NAS or Raspberry Pi.                                                                                                                                                    |
 
 ## Milestones
 
@@ -137,18 +138,20 @@ Status (2026-12-02): all steps built and tested against the simulated trainer. R
 
 Goal: someone runs one Docker command at home and gets accounts, a shared workout library and ride history.
 
-1. Server skeleton: Hono, SQLite, migrations, config from environment, health endpoint, serves the web build.
-2. Accounts (`ACC-1`): username and password with a modern hash, session cookies, first user becomes admin, sign-up by invite link or open, set by the admin.
-3. Profile sync: weight, FTP, bike weight, maximum heart rate, units. Weight is never shown to other users.
-4. Workout API (`WKT-3`): create, read, update, delete; visibility private, unlisted or public.
-5. Library (`WKT-4`, `WKT-5`): list, search, filter by duration, load and focus; ❤ to save; clone to edit; sort by saves.
-6. Ride history: upload on finish, list, detail, download.
-7. Client storage switch: signed in means the server is the source of truth; signed out means local storage. One-time "import my local data" on first sign-in.
-8. Docker image (`HST-1`), multi-architecture for x86-64 and ARM64, with a data volume and a backup note.
-9. Self-hosting guide (`HST-2`): local network use, and the HTTPS requirement with two worked options (Cloudflare Tunnel, Tailscale Funnel).
-10. Security pass: rate limiting on sign-in, input validation at the API boundary, CSRF protection, dependency audit in CI.
+1. Server skeleton: Hono, `node:sqlite` in WAL mode, numbered SQL migrations tracked in `user_version`, config from environment, health endpoint, serves the web build with a single-page fallback. The web app finds out whether a server is there by asking `GET /api/v1/instance`; on GitHub Pages it is not, and everything stays local.
+2. Accounts (`ACC-1`): username and password. Argon2id at the OWASP minimum (19 MiB, 2 passes, 1 lane), stored as a PHC string so parameters can be raised later. Passwords 8 to 256 characters, no composition rules (NIST SP 800-63B). Sessions are random 256-bit tokens in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` over HTTPS); the database keeps only their SHA-256, so a leaked database does not leak sessions. 30 days, extended on use, all others ended on a password change. The first account becomes admin; the admin sets sign-up to open or invite-only and creates single-use invite links. A command-line reset for a forgotten admin password.
+3. Profile sync (`ACC-2`): weight, bike weight, FTP, maximum heart rate. Only the owner can read them. Revised: display units move to M7 with the translations, since both touch every number on screen.
+4. Workout API (`WKT-3`): create, read, update, delete; visibility private, unlisted (anyone signed in to the instance with the link) or public (also listed). Workouts are validated with the same code as the browser.
+5. Library (`WKT-4`, `WKT-5`): public workouts, searched by name, description, tags and author; filtered by duration and focus; sorted by saves or date. Focus is computed, not typed: the power band that contributes most of the workout's load. ❤ saves a workout to your list; copy makes an editable one. Everything on an instance is visible only to its signed-in users.
+6. Ride history: upload on finish, list, download again as FIT or GPX.
+7. Client storage switch: signed in means the server is the source of truth; signed out means browser storage. On sign-in, workouts and rides already in the browser can be copied to the account once; the browser copies are kept.
+8. Docker image (`HST-1`): the server is bundled into one JavaScript file, so the image is the official `node:26-slim` plus two folders and runs as a non-root user. Built for x86-64 and ARM64 in CI, smoke-tested there, published to GitHub's container registry. Data in a `/data` volume; online backup with `node:sqlite`'s backup API.
+9. Self-hosting guide (`HST-2`): on the riding PC (`localhost` counts as secure, so Bluetooth works), and from other devices, which need HTTPS: Tailscale Serve (private to your devices), Tailscale Funnel or Cloudflare Tunnel (public).
+10. Security: rate limiting on sign-in and sign-up per address and per username, validation at every API boundary, request size limits, Hono's CSRF check (`Sec-Fetch-Site`, then `Origin`; version 4.13.16 or later), security headers with a content security policy, and `pnpm audit` in CI.
 
-Done when: a fresh machine goes from `docker run` to two users sharing a public workout, following only the guide.
+Done when: a fresh machine goes from `docker run` to two users sharing a public workout, following only the guide. Docker is not installed on the development machine, so the image is proved in CI and the same steps are covered by a browser test against the bundled server.
+
+Status (2026-12-02): all steps built. The acceptance path (first account becomes admin, invite, public workout, ❤, ride, the same data from a second browser) runs as a browser test against the real server; the Docker image is built for both architectures, started and checked in CI on every change. Maximum heart rate is shown as a share of maximum during rides. Still open: following the guide on a fresh machine by hand, including one of the HTTPS options with a real trainer.
 
 ### M6. Every road in Switzerland
 
@@ -177,7 +180,7 @@ Risks:
 Goal: something a stranger can install and enjoy.
 
 1. Pseudo-3D ride view (`MAP-8`): pitched camera following the rider over 3D terrain with aerial imagery, as an alternative to the flat map.
-2. Translations: English, German, French, Italian (`UI-4`).
+2. Translations: English, German, French, Italian (`UI-4`), and imperial units as a setting (moved here from M5, `ACC-2`).
 3. Installable PWA with offline support for the app shell and cached routes.
 4. Onboarding: profile, pairing, first ride in three screens.
 5. Accessibility and keyboard control for every ride action.

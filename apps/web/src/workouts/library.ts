@@ -1,27 +1,51 @@
 import { type Workout, WORKOUT_VERSION } from '@ohc/core';
 import { parseZwo, writeZwo } from '@ohc/formats';
+import type { Visibility } from '@ohc/server/api';
 import { download, slug } from '../download.ts';
-import { workoutStore } from '../storage/db.ts';
+import type { Stores } from '../storage/stores.ts';
 import { STARTER_WORKOUTS } from './starter.ts';
 
 export interface WorkoutEntry {
   workout: Workout;
-  /** Built-in workouts are read-only; the rider's own can be edited and deleted. */
-  source: 'starter' | 'mine';
+  /**
+   * Starter workouts are built in and read-only. The rider's own can be edited and deleted.
+   * Saved ones belong to someone else on the server and were saved with ❤.
+   */
+  source: 'starter' | 'mine' | 'saved';
+  /** For the rider's own workouts on a server. */
+  visibility?: Visibility;
+  /** For saved workouts: who made it. */
+  owner?: string;
 }
 
-/** The rider's workouts first, newest name order, then the starter set. */
-export async function listWorkouts(): Promise<WorkoutEntry[]> {
-  let mine: Workout[] = [];
+/** The rider's workouts by name, then the ones they saved, then the starter set. */
+export async function listWorkouts(stores: Stores): Promise<WorkoutEntry[]> {
+  let mine: WorkoutEntry[] = [];
+  let saved: WorkoutEntry[] = [];
   try {
-    mine = await workoutStore.list();
-  } catch {
-    // No browser storage: only the starter set is available.
+    mine = (await stores.workouts.list())
+      .sort((a, b) => a.workout.name.localeCompare(b.workout.name))
+      .map(({ workout, visibility }) => ({
+        workout,
+        source: 'mine' as const,
+        ...(visibility ? { visibility } : {}),
+      }));
+  } catch (error) {
+    // No browser storage, or the server is away: only the starter set is available.
+    console.warn(error);
+  }
+  try {
+    saved = ((await stores.saved?.list()) ?? []).map(({ workout, owner }) => ({
+      workout,
+      source: 'saved' as const,
+      owner,
+    }));
+  } catch (error) {
+    console.warn(error);
   }
   return [
-    ...mine
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((workout) => ({ workout, source: 'mine' as const })),
+    ...mine,
+    ...saved,
     ...STARTER_WORKOUTS.map((workout) => ({ workout, source: 'starter' as const })),
   ];
 }
@@ -58,12 +82,20 @@ export function copyWorkout(workout: Workout): Workout {
   return copy;
 }
 
-export async function importZwoFile(file: File): Promise<{ workout: Workout; warnings: string[] }> {
+export async function importZwoFile(
+  stores: Stores,
+  file: File,
+): Promise<{ workout: Workout; warnings: string[] }> {
   const result = parseZwo(await file.text(), { id: newId(), fileName: file.name });
-  await workoutStore.put(result.workout);
+  await stores.workouts.put(result.workout, 'private');
   return result;
 }
 
 export function downloadZwo(workout: Workout): void {
   download(writeZwo(workout), 'application/xml', `${slug(workout.name) || 'workout'}.zwo`);
+}
+
+/** Address of a workout to share with others signed in to the same server. */
+export function workoutLink(id: string): string {
+  return `${location.origin}${location.pathname}#/workout/${encodeURIComponent(id)}`;
 }

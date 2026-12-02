@@ -51,6 +51,7 @@ button:disabled {
 .actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
 }
 
@@ -506,7 +507,8 @@ main.builder {
 
 fieldset.inline {
   display: flex;
-  gap: 1.5rem;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
 }
 
 fieldset.inline label,
@@ -614,4 +616,70 @@ label.checkbox {
   gap: 0.5rem;
   border-bottom: 1px solid var(--border);
   padding-bottom: 0.5rem;
+}
+
+/* Accounts and the library */
+
+.account p {
+  margin: 0.25rem 0;
+}
+
+.sign-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.sign-in label,
+.library-search label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+a.button {
+  display: inline-block;
+  border: 1px solid var(--border);
+  padding: 0.4rem 0.9rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.sign-in input,
+.library-search input,
+.library-search select,
+.invite-link {
+  font: inherit;
+  padding: 0.3rem 0.4rem;
+}
+
+.invite-link {
+  width: min(100%, 36rem);
+}
+
+.library-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.library {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.library-card {
+  border: 1px solid var(--border);
+  padding: 0.5rem 0.8rem 0.8rem;
+}
+
+.library-card h3 {
+  margin: 0.25rem 0;
+}
+
+.library-card p {
+  margin: 0.25rem 0;
 }

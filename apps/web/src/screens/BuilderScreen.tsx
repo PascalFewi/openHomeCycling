@@ -8,6 +8,7 @@ import {
   workoutStats,
   type WorkoutStep,
 } from '@ohc/core';
+import { VISIBILITIES, type Visibility } from '@ohc/server/api';
 import { useMemo, useState } from 'react';
 import { WorkoutGraph } from '../components/WorkoutGraph.tsx';
 import { clock, parseDuration } from '../format.ts';
@@ -62,14 +63,23 @@ function convertStep(step: WorkoutStep, from: PowerUnit, to: PowerUnit, ftpW: nu
   }
 }
 
+const VISIBILITY_LABELS: Record<Visibility, string> = {
+  private: 'Only me',
+  unlisted: 'Anyone on this server I send the link to',
+  public: 'Everyone on this server, listed in the library',
+};
+
 export function BuilderScreen(props: {
   initial: Workout;
+  /** Who can see the workout on the server; null when it is kept in the browser. */
+  visibility: Visibility | null;
   ftpW: number;
-  onSave: (workout: Workout) => Promise<void>;
+  onSave: (workout: Workout, visibility: Visibility | undefined) => Promise<void>;
   onCancel: () => void;
 }) {
   const { ftpW } = props;
   const [draft, setDraft] = useState<Workout>(() => structuredClone(props.initial));
+  const [visibility, setVisibility] = useState(props.visibility);
   const [selected, setSelected] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -109,7 +119,7 @@ export function BuilderScreen(props: {
     }
     setSaving(true);
     try {
-      await props.onSave(valid);
+      await props.onSave(valid, visibility ?? undefined);
     } catch (e) {
       setError(`Could not save: ${e instanceof Error ? e.message : String(e)}`);
       setSaving(false);
@@ -190,6 +200,22 @@ export function BuilderScreen(props: {
               </label>
             ))}
           </fieldset>
+          {visibility !== null && (
+            <fieldset className="inline">
+              <legend>Who can see it</legend>
+              {VISIBILITIES.map((option) => (
+                <label key={option}>
+                  <input
+                    type="radio"
+                    name="visibility"
+                    checked={visibility === option}
+                    onChange={() => setVisibility(option)}
+                  />
+                  {VISIBILITY_LABELS[option]}
+                </label>
+              ))}
+            </fieldset>
+          )}
         </div>
       </section>
 

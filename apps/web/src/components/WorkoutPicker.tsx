@@ -1,8 +1,8 @@
 import { type Workout, workoutSegments, workoutStats } from '@ohc/core';
 import { useRef, useState } from 'react';
 import { clock } from '../format.ts';
-import { workoutStore } from '../storage/db.ts';
-import { downloadZwo, importZwoFile, type WorkoutEntry } from '../workouts/library.ts';
+import { useStores } from '../storage/stores.ts';
+import { downloadZwo, importZwoFile, type WorkoutEntry, workoutLink } from '../workouts/library.ts';
 import { WorkoutGraph } from './WorkoutGraph.tsx';
 
 /** Choose a workout, or none, and manage the rider's own workouts. */
@@ -12,14 +12,16 @@ export function WorkoutPicker(props: {
   onSelect: (id: string | null) => void;
   ftpW: number;
   onNew: () => void;
-  onEdit: (workout: Workout) => void;
+  onEdit: (entry: WorkoutEntry) => void;
   onCopy: (workout: Workout) => void;
   /** Called after an import or delete, so the list is read again. */
   onChanged: (selectId?: string | null) => void;
 }) {
   const { entries, selectedId, onSelect, ftpW } = props;
+  const stores = useStores();
   const selected = entries.find((e) => e.workout.id === selectedId) ?? null;
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   return (
     <>
@@ -36,7 +38,7 @@ export function WorkoutPicker(props: {
             <span className="route-stats">Ride the route; the trainer follows the road.</span>
           </label>
         </li>
-        {entries.map(({ workout, source }) => {
+        {entries.map(({ workout, source, visibility, owner }) => {
           const stats = workoutStats(workout, ftpW);
           return (
             <li key={workout.id}>
@@ -48,6 +50,7 @@ export function WorkoutPicker(props: {
                   checked={workout.id === selectedId}
                   onChange={() => {
                     setConfirmDelete(false);
+                    setCopied(false);
                     onSelect(workout.id);
                   }}
                 />
@@ -56,7 +59,9 @@ export function WorkoutPicker(props: {
                   {workout.test
                     ? `up to ${clock(stats.durationS)} · until you cannot hold the target`
                     : `${clock(stats.durationS)} · load ${Math.round(stats.load)}`}
-                  {source === 'mine' ? ' · mine' : ''}
+                  {source === 'mine' && ' · mine'}
+                  {visibility && visibility !== 'private' && ` · ${visibility}`}
+                  {source === 'saved' && ` · ❤ by ${owner}`}
                   {workout.tags.length > 0 && ` · ${workout.tags.join(', ')}`}
                 </span>
               </label>
@@ -77,7 +82,7 @@ export function WorkoutPicker(props: {
           {selected.workout.description && <p>{selected.workout.description}</p>}
           <div className="actions">
             {selected.source === 'mine' ? (
-              <button type="button" onClick={() => props.onEdit(selected.workout)}>
+              <button type="button" onClick={() => props.onEdit(selected)}>
                 Edit
               </button>
             ) : (
@@ -89,13 +94,37 @@ export function WorkoutPicker(props: {
               Export ZWO
             </button>
             {selected.source === 'mine' &&
+              selected.visibility &&
+              selected.visibility !== 'private' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard
+                      ?.writeText(workoutLink(selected.workout.id))
+                      .then(() => setCopied(true));
+                  }}
+                >
+                  {copied ? 'Link copied' : 'Copy link'}
+                </button>
+              )}
+            {selected.source === 'saved' && stores.saved && (
+              <button
+                type="button"
+                onClick={() => {
+                  void stores.saved?.unsave(selected.workout.id).then(() => props.onChanged(null));
+                }}
+              >
+                Remove from my list
+              </button>
+            )}
+            {selected.source === 'mine' &&
               (confirmDelete ? (
                 <>
                   <button
                     type="button"
                     onClick={() => {
                       setConfirmDelete(false);
-                      void workoutStore
+                      void stores.workouts
                         .delete(selected.workout.id)
                         .then(() => props.onChanged(null));
                     }}
@@ -119,6 +148,11 @@ export function WorkoutPicker(props: {
         <button type="button" onClick={props.onNew}>
           New workout
         </button>
+        {stores.kind === 'server' && (
+          <a className="button" href="#/library">
+            Find workouts in the library
+          </a>
+        )}
         <ZwoImport onImported={(id) => props.onChanged(id)} />
       </div>
     </>
@@ -126,6 +160,7 @@ export function WorkoutPicker(props: {
 }
 
 function ZwoImport({ onImported }: { onImported: (id: string) => void }) {
+  const stores = useStores();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; warnings: string[] } | null>(null);
@@ -134,7 +169,7 @@ function ZwoImport({ onImported }: { onImported: (id: string) => void }) {
     setBusy(true);
     setMessage(null);
     try {
-      const { workout, warnings } = await importZwoFile(file);
+      const { workout, warnings } = await importZwoFile(stores, file);
       setMessage({ text: `Imported “${workout.name}”.`, warnings });
       onImported(workout.id);
     } catch (error) {

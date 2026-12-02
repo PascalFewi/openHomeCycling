@@ -281,6 +281,71 @@ export function powerZone(ftpFraction: number): 1 | 2 | 3 | 4 | 5 | 6 {
   return 6;
 }
 
+export const WORKOUT_FOCUSES = [
+  'recovery',
+  'endurance',
+  'tempo',
+  'sweet-spot',
+  'threshold',
+  'vo2max',
+  'anaerobic',
+  'test',
+] as const;
+
+/** What a workout mainly trains. Used to filter the library. */
+export type WorkoutFocus = (typeof WORKOUT_FOCUSES)[number];
+
+/** Upper bounds of the training bands, as fractions of FTP; anything above is anaerobic. */
+const FOCUS_BANDS: readonly [WorkoutFocus, number][] = [
+  ['recovery', 0.56],
+  ['endurance', 0.76],
+  ['tempo', 0.88],
+  ['sweet-spot', 0.95],
+  ['threshold', 1.06],
+  ['vo2max', 1.21],
+];
+
+/** Intensity assumed for an all-out effort, which has no target. */
+const MAX_EFFORT_INTENSITY = 1.5;
+
+function focusBand(ftpFraction: number): WorkoutFocus {
+  for (const [focus, below] of FOCUS_BANDS) if (ftpFraction < below) return focus;
+  return 'anaerobic';
+}
+
+/**
+ * The band that contributes most of the workout's load, so ten minutes of sprints in an hour of
+ * easy riding count as sprints. Each second is weighted by its intensity to the fourth power, as
+ * in the load estimate. Warm-up and cool-down do not count unless they are all there is, and
+ * free riding never counts. A fitness test is its own focus.
+ */
+export function workoutFocus(
+  workout: Pick<Workout, 'steps' | 'powerUnit' | 'test'>,
+  ftpW: number,
+): WorkoutFocus {
+  if (workout.test) return 'test';
+  const all = workoutSegments(workout);
+  const main = all.filter((s) => s.kind !== 'warmup' && s.kind !== 'cooldown');
+  const weight = new Map<WorkoutFocus, number>();
+  for (const segment of main.length > 0 ? main : all) {
+    if (segment.kind === 'free') continue;
+    const seconds = Math.max(1, Math.round(segment.durationS));
+    for (let i = 0; i < seconds; i++) {
+      const target = segmentTarget(segment, ((i + 0.5) / seconds) * segment.durationS);
+      const intensity =
+        target === null ? MAX_EFFORT_INTENSITY : toFtpFraction(target, workout.powerUnit, ftpW);
+      const band = focusBand(intensity);
+      weight.set(band, (weight.get(band) ?? 0) + (segment.durationS / seconds) * intensity ** 4);
+    }
+  }
+  let best: WorkoutFocus = 'endurance';
+  let bestWeight = 0;
+  for (const [band, value] of weight) {
+    if (value > bestWeight) [best, bestWeight] = [band, value];
+  }
+  return best;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Validation
 

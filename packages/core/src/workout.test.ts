@@ -6,6 +6,7 @@ import {
   type Workout,
   WorkoutError,
   workoutDurationS,
+  workoutFocus,
   workoutSegments,
   workoutStats,
 } from './workout.ts';
@@ -143,6 +144,71 @@ describe('zones', () => {
     [1.5, 6],
   ])('%f of FTP is zone %i', (fraction, zone) => {
     expect(powerZone(fraction)).toBe(zone);
+  });
+});
+
+describe('focus', () => {
+  const warmup = { type: 'ramp', role: 'warmup', durationS: 600, from: 0.4, to: 0.7 } as const;
+  const cooldown = { type: 'ramp', role: 'cooldown', durationS: 300, from: 0.6, to: 0.4 } as const;
+
+  test('is the band of the main set, not of the warm-up and cool-down', () => {
+    const sweetSpot = workout([
+      warmup,
+      {
+        type: 'intervals',
+        repeat: 3,
+        onDurationS: 600,
+        offDurationS: 300,
+        onPower: 0.9,
+        offPower: 0.5,
+      },
+      cooldown,
+    ]);
+    expect(workoutFocus(sweetSpot, 200)).toBe('sweet-spot');
+  });
+
+  test('short hard efforts outweigh long easy riding', () => {
+    const sprints = workout([
+      { type: 'steady', durationS: 3000, power: 0.65 },
+      {
+        type: 'intervals',
+        repeat: 6,
+        onDurationS: 15,
+        offDurationS: 285,
+        onPower: 2,
+        offPower: 0.6,
+      },
+    ]);
+    expect(workoutFocus(sprints, 200)).toBe('anaerobic');
+    expect(workoutFocus(workout([{ type: 'steady', durationS: 3600, power: 0.65 }]), 200)).toBe(
+      'endurance',
+    );
+  });
+
+  test('converts watts with the given FTP', () => {
+    const steady = workout([{ type: 'steady', durationS: 1200, power: 220 }], {
+      powerUnit: 'watts',
+    });
+    expect(workoutFocus(steady, 220)).toBe('threshold');
+    expect(workoutFocus(steady, 200)).toBe('vo2max');
+  });
+
+  test('counts all-out efforts as anaerobic and ignores free riding', () => {
+    expect(
+      workoutFocus(
+        workout([
+          { type: 'free', durationS: 1800 },
+          { type: 'free', durationS: 30, maxEffort: true },
+        ]),
+        200,
+      ),
+    ).toBe('anaerobic');
+    expect(workoutFocus(workout([{ type: 'free', durationS: 1800 }]), 200)).toBe('endurance');
+  });
+
+  test('uses the warm-up when there is nothing else, and marks fitness tests', () => {
+    expect(workoutFocus(workout([warmup]), 200)).toBe('endurance');
+    expect(workoutFocus(workout([warmup], { test: 'ramp' }), 200)).toBe('test');
   });
 });
 

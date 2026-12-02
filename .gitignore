@@ -19,3 +19,4 @@ data/
 *.tif
 test-results/
 playwright-report/
+dist-e2e/

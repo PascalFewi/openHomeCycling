@@ -103,7 +103,15 @@ export function RideScreen(props: {
           />
         )}
         <Reading label="Cadence" unit="rpm" testId="hud-cadence" value={state.cadenceRpm} />
-        <Reading label="Heart rate" unit="bpm" value={state.heartRateBpm} />
+        <Reading
+          label="Heart rate"
+          unit={
+            state.heartRateBpm !== null && props.settings.maxHeartRateBpm
+              ? `bpm · ${Math.round((state.heartRateBpm / props.settings.maxHeartRateBpm) * 100)} % of max`
+              : 'bpm'
+          }
+          value={state.heartRateBpm}
+        />
         <Reading label="Distance" unit="km" testId="hud-distance" value={km(state.distanceM, 2)} />
         {!loops && route && (
           <Reading

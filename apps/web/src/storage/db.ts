@@ -7,7 +7,7 @@
  */
 import { validateWorkout, type Workout } from '@ohc/core';
 import type { ElevationCache, RouteFile } from '@ohc/geo';
-import type { FinishedRide } from '../ride/export.ts';
+import type { RideItem, RideRepository, StoredRide, WorkoutRepository } from './stores.ts';
 
 const DB_NAME = 'openHomeCycling';
 const DB_VERSION = 2;
@@ -76,48 +76,54 @@ export const routeStore = {
   delete: (id: string) => run('routes', 'readwrite', (s) => s.delete(id)).then(() => undefined),
 };
 
-/**
- * Where the rider's own workouts are kept. The server will implement the same interface in
- * milestone 5, so screens do not care where workouts live.
- */
-export interface WorkoutRepository {
-  list(): Promise<Workout[]>;
-  put(workout: Workout): Promise<void>;
-  delete(id: string): Promise<void>;
+async function allWorkouts(): Promise<Workout[]> {
+  const stored = await run<unknown[]>('workouts', 'readonly', (s) => s.getAll());
+  // A workout that no longer validates (for example after a format change) is skipped, not
+  // allowed to break the list.
+  return stored.flatMap((value) => {
+    try {
+      return [validateWorkout(value)];
+    } catch {
+      return [];
+    }
+  });
 }
 
-export const workoutStore: WorkoutRepository = {
-  async list() {
-    const stored = await run<unknown[]>('workouts', 'readonly', (s) => s.getAll());
-    // A workout that no longer validates (for example after a format change) is skipped, not
-    // allowed to break the list.
-    return stored.flatMap((value) => {
-      try {
-        return [validateWorkout(value)];
-      } catch {
-        return [];
-      }
-    });
-  },
+/** Workouts kept in this browser. They have no visibility: nobody else can see them. */
+export const browserWorkouts: WorkoutRepository = {
+  list: async () => (await allWorkouts()).map((workout) => ({ workout, visibility: null })),
   put: (workout) => run('workouts', 'readwrite', (s) => s.put(workout)).then(() => undefined),
   delete: (id) => run('workouts', 'readwrite', (s) => s.delete(id)).then(() => undefined),
 };
 
-export interface StoredRide extends FinishedRide {
-  id: string;
+export function rideItem(ride: StoredRide): RideItem {
+  const item: RideItem = {
+    id: ride.id,
+    routeName: ride.routeName,
+    startedAt: ride.startedAt,
+    summary: ride.summary,
+    hasTrack: ride.track !== null,
+  };
+  if (ride.test) item.test = ride.test;
+  return item;
 }
 
-export interface RideRepository {
-  list(): Promise<StoredRide[]>;
-  put(ride: StoredRide): Promise<void>;
-  delete(id: string): Promise<void>;
+async function allRides(): Promise<StoredRide[]> {
+  const rides = await run<StoredRide[]>('rides', 'readonly', (s) => s.getAll());
+  return rides.sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
 }
 
-export const rideStore: RideRepository = {
-  async list() {
-    const rides = await run<StoredRide[]>('rides', 'readonly', (s) => s.getAll());
-    return rides.sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
+/** Rides kept in this browser. */
+export const browserRides: RideRepository = {
+  list: async () => (await allRides()).map(rideItem),
+  async get(id) {
+    const ride = await run<StoredRide | undefined>('rides', 'readonly', (s) => s.get(id));
+    if (!ride) throw new Error('This ride is no longer in this browser.');
+    return ride;
   },
   put: (ride) => run('rides', 'readwrite', (s) => s.put(ride)).then(() => undefined),
   delete: (id) => run('rides', 'readwrite', (s) => s.delete(id)).then(() => undefined),
 };
+
+/** Everything in this browser, for copying it to an account. */
+export const browserData = { workouts: allWorkouts, rides: allRides };

@@ -10,8 +10,9 @@ You need Node 26 (see `.nvmrc`) and pnpm 12.
 git clone https://github.com/PascalFewi/openHomeCycling.git
 cd openHomeCycling
 pnpm install
-pnpm dev          # web app on http://localhost:5173
-pnpm dev:server   # API server on http://localhost:3000
+pnpm dev          # web app on http://localhost:5173, everything kept in the browser
+pnpm dev:full     # the same with the server behind it: accounts, library, ride history
+pnpm dev:server   # only the server, on http://localhost:3000 (data in apps/server/data)
 
 # run a scripted ride through the engine and print a summary
 pnpm simulate tools/ride-sim/examples/synthetic-pass.json
