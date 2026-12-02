@@ -12,6 +12,9 @@ cd openHomeCycling
 pnpm install
 pnpm dev          # web app on http://localhost:5173
 pnpm dev:server   # API server on http://localhost:3000
+
+# run a scripted ride through the engine and print a summary
+pnpm simulate tools/ride-sim/examples/synthetic-pass.json
 ```
 
 On Windows, work inside WSL and keep the repository on the Linux filesystem.

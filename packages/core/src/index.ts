@@ -1,6 +1,7 @@
 /**
- * Engine: physics, ride state machine, workout player, route following. Pure TypeScript, no DOM and no Node APIs.
- *
- * Placeholder: this package is filled in by a later milestone (see docs/ROADMAP.md).
+ * Engine: physics, courses and the ride lifecycle. Pure TypeScript, no DOM and no Node APIs,
+ * no network and no clock.
  */
-export const packageName = '@ohc/core';
+export * from './course.ts';
+export * from './physics.ts';
+export * from './ride.ts';

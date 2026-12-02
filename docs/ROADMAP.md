@@ -60,8 +60,8 @@ Done when: CI is green on `main` and `pnpm dev` serves an empty app shell.
 Goal: a simulated rider completes a synthetic course in a test, with believable speeds.
 
 1. Define the core types: `RiderProfile`, `Course` (distance to elevation), `RideInput` (power, cadence, heart rate), `RideState`.
-2. Physics step (`ENG-1`): solve speed from power using gravity, rolling resistance, air drag, drivetrain loss and inertia. Fixed time step, semi-implicit integration, speed clamped at zero.
-3. Ride state machine (`ENG-4`): idle, ready, riding, paused, finished. Auto-pause on zero power and zero speed.
+2. Physics step (`ENG-1`): solve speed from power using gravity, rolling resistance, air drag, drivetrain loss and inertia. Fixed time step, second-order integration (forces and pedal power split symmetrically), speed clamped at zero.
+3. Ride state machine (`ENG-4`): ready, riding, paused (by the rider or automatically), finished. Auto-pause on zero power and zero speed.
 4. Course follower: distance to elevation and gradient, with look-ahead for the profile display.
 5. Recorder (`ENG-5`): one sample per second in memory, with lap and pause markers.
 6. Simulated trainer (`TRN-6`): scripted power profiles and a simple "rider" that responds to gradient, behind the same interface the real trainer will use.

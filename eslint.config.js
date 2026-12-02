@@ -19,7 +19,7 @@ export default defineConfig(
     },
   },
   {
-    files: ['apps/server/**/*.ts'],
+    files: ['apps/server/**/*.ts', 'tools/**/*.ts'],
     languageOptions: { globals: globals.node },
   },
   prettier,

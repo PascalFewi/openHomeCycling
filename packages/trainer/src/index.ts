@@ -1,6 +1,6 @@
 /**
- * Device layer: FTMS codec, Web Bluetooth transport, simulated trainer.
- *
- * Placeholder: this package is filled in by a later milestone (see docs/ROADMAP.md).
+ * Device layer: the trainer interface and a simulated trainer. The FTMS codec and Web Bluetooth
+ * transport arrive in milestone 2.
  */
-export const packageName = '@ohc/trainer';
+export * from './simulated.ts';
+export * from './trainer.ts';
