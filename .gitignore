@@ -17,3 +17,5 @@ data/
 *.pbf
 *.pmtiles
 *.tif
+test-results/
+playwright-report/

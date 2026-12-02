@@ -15,7 +15,13 @@ pnpm dev:server   # API server on http://localhost:3000
 
 # run a scripted ride through the engine and print a summary
 pnpm simulate tools/ride-sim/examples/synthetic-pass.json
+
+# browser tests, once: install the test browser
+pnpm --filter @ohc/web exec playwright install chromium
+pnpm test:e2e
 ```
+
+To test with a real trainer, follow [docs/HARDWARE_TEST.md](docs/HARDWARE_TEST.md).
 
 On Windows, work inside WSL and keep the repository on the Linux filesystem.
 

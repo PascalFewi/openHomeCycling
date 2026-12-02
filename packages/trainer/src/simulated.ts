@@ -1,4 +1,9 @@
-import type { Trainer, TrainerMeasurement } from './trainer.ts';
+import type {
+  ConnectionState,
+  Trainer,
+  TrainerCapabilities,
+  TrainerMeasurement,
+} from './trainer.ts';
 
 /** What a simulated rider can see when deciding how hard to pedal. */
 export interface RiderContext {
@@ -85,6 +90,14 @@ export interface SimulatedTrainerOptions {
  */
 export class SimulatedTrainer implements Trainer {
   readonly name = 'Simulated trainer';
+  readonly capabilities: TrainerCapabilities = {
+    simulation: true,
+    erg: true,
+    powerRange: { minW: 0, maxW: 2000, incrementW: 1 },
+  };
+
+  readonly #connectionListeners = new Set<(state: ConnectionState) => void>();
+  #connectionState: ConnectionState = 'connected';
 
   readonly #rider: SimulatedRider;
   readonly #responseTimeS: number;
@@ -117,6 +130,26 @@ export class SimulatedTrainer implements Trainer {
     return () => {
       this.#listeners.delete(listener);
     };
+  }
+
+  /** A simulated trainer is connected from the start. */
+  get connectionState(): ConnectionState {
+    return this.#connectionState;
+  }
+
+  onConnectionChange(listener: (state: ConnectionState) => void): () => void {
+    this.#connectionListeners.add(listener);
+    return () => {
+      this.#connectionListeners.delete(listener);
+    };
+  }
+
+  disconnect(): Promise<void> {
+    if (this.#connectionState !== 'disconnected') {
+      this.#connectionState = 'disconnected';
+      for (const listener of this.#connectionListeners) listener('disconnected');
+    }
+    return Promise.resolve();
   }
 
   setGrade(grade: number): Promise<void> {

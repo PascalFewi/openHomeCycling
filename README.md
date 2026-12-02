@@ -4,7 +4,7 @@ Open-source indoor cycling on real Swiss roads.
 
 Pair a smart trainer with your browser and ride any road in Switzerland on the official swisstopo map. The trainer gets harder when the road climbs. Build structured workouts, share them, and host the whole thing yourself.
 
-**Status: engine (milestone 1).** The physics engine and a simulated trainer work and are tested, and `pnpm simulate` runs a scripted ride from the command line. There is no trainer connection or ride screen yet. See the roadmap for what is being built and in what order, and [CONTRIBUTING.md](CONTRIBUTING.md) to run it locally.
+**Status: trainer connection (milestone 2).** The app pairs with a Bluetooth smart trainer, shows live power and cadence, and controls resistance by gradient or target power. It has passed automated tests against a simulated trainer but **has not yet been confirmed on real hardware**; if you have a trainer, the [hardware test checklist](docs/HARDWARE_TEST.md) takes ten minutes. There is no map or ride screen yet. See the roadmap for what is being built and in what order, and [CONTRIBUTING.md](CONTRIBUTING.md) to run it locally.
 
 ## What it will do
 
