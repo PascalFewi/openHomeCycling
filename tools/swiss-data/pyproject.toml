@@ -1,0 +1,10 @@
+[project]
+name = "ohc-swiss-data"
+version = "1.0.0"
+description = "Builds the openHomeCycling road dataset from OpenStreetMap and swissALTI3D"
+requires-python = ">=3.12"
+license = "MIT"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

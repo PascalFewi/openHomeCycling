@@ -1,0 +1,47 @@
+[
+  {
+    "id": 0,
+    "u": 0,
+    "v": 1,
+    "forward": true,
+    "backward": true,
+    "surface": "paved",
+    "structure": "ground",
+    "roadClass": "secondary",
+    "name": "Klausenstrasse",
+    "points": [2717000, 1197000, 2717050, 1197001.3, 2717100, 1197000],
+    "profileD": [0, 50, 100],
+    "profileZ": [660, 663.21, 662.5],
+    "lengthM": 100
+  },
+  {
+    "id": 1,
+    "u": 1,
+    "v": 2,
+    "forward": true,
+    "backward": false,
+    "surface": "paved",
+    "structure": "bridge",
+    "roadClass": "residential",
+    "name": null,
+    "points": [2717100, 1197000, 2717100, 1197250],
+    "profileD": [0, 250],
+    "profileZ": [662.5, 640],
+    "lengthM": 250
+  },
+  {
+    "id": 2,
+    "u": 2,
+    "v": 0,
+    "forward": false,
+    "backward": true,
+    "surface": "gravel",
+    "structure": "ground",
+    "roadClass": "track",
+    "name": "Weg über die Linth",
+    "points": [2717100, 1197250, 2717000, 1197000],
+    "profileD": [0, 120.5, 269.3],
+    "profileZ": [640, 651, 660],
+    "lengthM": 269.3
+  }
+]

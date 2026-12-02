@@ -102,6 +102,18 @@ docker run --rm -v ohc-data:/data -v "$PWD":/backup node:26-slim sh -c   'rm -f 
 docker start openhomecycling
 ```
 
+### The road map of Switzerland
+
+Free riding and route planning use a dataset of every Swiss road a bicycle may use, with heights. It is inside the image, about the size given in [the dataset notes](DATASET.md), and comes with each update. Riders' browsers load it from your server in small pieces, so nobody else learns where they ride.
+
+To use a newer dataset without waiting for an image, put the `roads-switzerland.pmtiles` from a [`roads-…` release](https://github.com/PascalFewi/openHomeCycling/releases) in a folder, mount it, and point the server at it:
+
+```sh
+docker run … -v /srv/ohc-roads:/roads:ro -e OHC_ROADS_DIR=/roads ghcr.io/pascalfewi/openhomecycling
+```
+
+Swap the file only while nobody rides: node numbers differ between builds.
+
 ### Docker Compose
 
 The same as option A or B, as a `compose.yaml`:
@@ -130,6 +142,7 @@ volumes:
 | `OHC_TRUST_PROXY` | `false`    | Trust `X-Forwarded-For` and `X-Forwarded-Proto` from a proxy in front. See section 3.                                       |
 | `OHC_PUBLIC_URL`  | none       | The address riders use, if a proxy in front changes it. Used to recognise requests from the app and for HTTPS-only cookies. |
 | `OHC_WEB_DIR`     | `/app/web` | The web app. Set it to an empty value to serve only the API.                                                                |
+| `OHC_ROADS_DIR`   | none       | A folder with a road dataset to serve at `/roads/` instead of the one in the image. See "The road map of Switzerland".      |
 
 ## What the server protects, and what it does not
 

@@ -53,6 +53,9 @@ jobs:
           curl -sf localhost:3000/health
           curl -sf localhost:3000/ | grep -q '<div id="root">'
           curl -sf localhost:3000/api/v1/instance | grep -q '"signup":"first-user"'
+          # The road dataset is in the image and served in pieces.
+          test "$(curl -sf -r 0-6 -o /dev/null -w '%{http_code}' localhost:3000/roads/roads-switzerland.pmtiles)" = 206
+          curl -sf -r 0-6 localhost:3000/roads/roads-switzerland.pmtiles | grep -q PMTiles
           curl -sf -c cookies -H 'content-type: application/json' \
             -d '{"username":"admin","password":"a-long-password"}' localhost:3000/api/v1/accounts
           curl -sf -b cookies localhost:3000/api/v1/me | grep -q '"role":"admin"'

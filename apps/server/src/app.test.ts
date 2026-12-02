@@ -2,6 +2,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { createApp } from './app.ts';
+import { openDatabase } from './db.ts';
 import { Client, ride, testApp, workout } from './test-client.ts';
 
 async function adminAndApp(options: Parameters<typeof testApp>[0] = {}) {
@@ -593,5 +595,35 @@ describe('web app', () => {
     expect((await client.get('/api/v1/nope')).status).toBe(404);
     expect((await client.get('/../package.json')).status).toBe(200);
     expect(await (await client.get('/../package.json')).text()).toContain('<title>app</title>');
+  });
+
+  test('serves the road dataset in pieces, and a missing one as missing', async () => {
+    const dir = webDir();
+    mkdirSync(join(dir, 'roads'));
+    writeFileSync(join(dir, 'roads', 'roads-switzerland.pmtiles'), '0123456789');
+    const { app } = testApp({ webDir: dir });
+    const client = new Client(app);
+    const part = await client.request('GET', '/roads/roads-switzerland.pmtiles', undefined, {
+      range: 'bytes=2-5',
+    });
+    expect(part.status).toBe(206);
+    expect(part.headers.get('content-range')).toBe('bytes 2-5/10');
+    expect(await part.text()).toBe('2345');
+    expect(part.headers.get('cache-control')).toBe('no-cache');
+    expect((await client.get('/roads/other.pmtiles')).status).toBe(404);
+  });
+
+  test('can take the road dataset from its own folder', async () => {
+    const roads = mkdtempSync(join(tmpdir(), 'ohc-roads-'));
+    writeFileSync(join(roads, 'roads-switzerland.pmtiles'), 'newer');
+    const db = openDatabase(':memory:');
+    const app = createApp({
+      db,
+      config: { trustProxy: false, publicOrigin: null, webDir: webDir(), roadsDir: roads },
+    });
+    const response = await app.request('http://localhost/roads/roads-switzerland.pmtiles');
+    expect(await response.text()).toBe('newer');
+    expect((await app.request('http://localhost/roads/nope.pmtiles')).status).toBe(404);
+    expect(await (await app.request('http://localhost/')).text()).toContain('<title>app</title>');
   });
 });

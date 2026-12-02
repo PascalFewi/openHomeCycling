@@ -13,6 +13,7 @@ pnpm install
 pnpm dev          # web app on http://localhost:5173, everything kept in the browser
 pnpm dev:full     # the same with the server behind it: accounts, library, ride history
 pnpm dev:server   # only the server, on http://localhost:3000 (data in apps/server/data)
+pnpm roads:fetch  # the road dataset for free riding, into apps/web/public/roads
 
 # run a scripted ride through the engine and print a summary
 pnpm simulate tools/ride-sim/examples/synthetic-pass.json
@@ -25,6 +26,8 @@ pnpm test:e2e
 To test with a real trainer, follow [docs/HARDWARE_TEST.md](docs/HARDWARE_TEST.md).
 
 The bundled demo routes in `apps/web/public/routes` are generated, not hand-written. To add or change one, edit `tools/demo-routes/src/routes.ts` and run `pnpm --filter @ohc/demo-routes start`. It calls BRouter, swisstopo and Overpass, so run it only when routes change, and check the printed climb and steepest gradient against published figures for the climb.
+
+The road dataset is built by a Python pipeline in `tools/swiss-data`; its [README](tools/swiss-data/README.md) explains building, testing and publishing it. Without `pnpm roads:fetch` the app simply offers no free riding.
 
 On Windows, work inside WSL and keep the repository on the Linux filesystem.
 
@@ -46,6 +49,7 @@ CI runs the same commands plus a production build of the web app.
 | `packages/formats` | ZWO, GPX, FIT                      | No DOM.                                                         |
 | `apps/web`         | Browser app                        | The only place for UI code.                                     |
 | `apps/server`      | Optional self-hosted server        | The web app must keep working without it.                       |
+| `tools/swiss-data` | Road dataset pipeline (Python)     | Pure logic is unit-tested; only loaders touch real data.        |
 
 Packages export their TypeScript source directly; there is no build step between them.
 
@@ -55,4 +59,4 @@ Packages export their TypeScript source directly; there is no build step between
 - Engine and codec changes come with tests.
 - TypeScript is pinned to 6.x until the lint tooling supports 7.
 - Do not copy code from AGPL or GPL projects. This repository is MIT. Use the Bluetooth specifications and other primary sources for protocol details.
-- Never commit geodata. Datasets are downloaded or generated.
+- Never commit geodata. Datasets are downloaded or generated. The one exception is the 47 KB test dataset in `apps/web/e2e/fixtures`.

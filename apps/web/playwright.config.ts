@@ -37,6 +37,8 @@ export default defineConfig({
       command: `pnpm exec vite --port ${PORT} --strictPort`,
       url: `http://localhost:${PORT}`,
       reuseExistingServer: !isCI,
+      // A small road dataset around Linthal; see e2e/roads.e2e.ts.
+      env: { VITE_ROADS_URL: '/e2e/fixtures/roads-linthal.pmtiles' },
     },
     {
       // A production build, served the way the Docker image serves it.

@@ -393,6 +393,52 @@ describe('looping', () => {
   });
 });
 
+describe('open-ended rides', () => {
+  const short = createCourse([
+    { distanceM: 0, elevationM: 400 },
+    { distanceM: 100, elevationM: 400 },
+  ]);
+
+  test('wait at the end of the known road instead of finishing', () => {
+    const ride = newRide({ course: short, openEnded: true });
+    ride.start();
+    ride.setInput({ powerW: 300 });
+    run(ride, 60);
+    expect(ride.state.status).toBe('riding');
+    expect(ride.state.distanceM).toBe(100);
+  });
+
+  test('carry on along a longer course with a climb ahead', () => {
+    const ride = newRide({ course: short, openEnded: true });
+    ride.start();
+    ride.setInput({ powerW: 250 });
+    run(ride, 5);
+    const at = ride.state.distanceM;
+    ride.setCourse(
+      createCourse([
+        { distanceM: 0, elevationM: 400 },
+        { distanceM: 100, elevationM: 400 },
+        { distanceM: 1100, elevationM: 500 },
+      ]),
+    );
+    expect(ride.state.distanceM).toBe(at);
+    run(ride, 60);
+    expect(ride.state.distanceM).toBeGreaterThan(100);
+    expect(ride.state.grade).toBeCloseTo(0.1);
+    expect(ride.state.ascentM).toBeGreaterThan(0);
+  });
+
+  test('refuse a course that ends behind the rider, or a closed ride', () => {
+    const ride = newRide({ course: flat, openEnded: true });
+    ride.start();
+    ride.setInput({ powerW: 300 });
+    run(ride, 30);
+    expect(() => ride.setCourse(short)).toThrow(RangeError);
+    expect(() => newRide().setCourse(flat)).toThrow();
+    expect(() => newRide({ loop: true, openEnded: true })).toThrow(RangeError);
+  });
+});
+
 describe('best average power and the ramp test', () => {
   const samples = (powers: number[]): RideSample[] =>
     powers.map((powerW, i) => ({

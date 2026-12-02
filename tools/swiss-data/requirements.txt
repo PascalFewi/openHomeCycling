@@ -1,0 +1,9 @@
+# Pinned for a reproducible build. Python 3.12.
+numpy==2.5.4
+shapely==2.2.0
+pyproj==3.8.0
+rasterio==1.5.2
+osmium==4.3.2
+requests==2.34.2
+pmtiles==3.8.1
+pytest==9.0.3

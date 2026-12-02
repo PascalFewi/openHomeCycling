@@ -16,8 +16,11 @@ async function openPage(browser: Browser): Promise<{ page: Page; errors: string[
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('console', (m) => {
-    // A 401 from /me before signing in is expected and harmless.
-    if (m.type() === 'error' && !m.text().includes('401')) errors.push(m.text());
+    // A 401 from /me before signing in is expected and harmless. So is a 404 for the road
+    // dataset: this build has none, and the app then offers no free riding.
+    if (m.type() !== 'error' || m.text().includes('401')) return;
+    if (m.text().includes('404') && m.location().url.includes('/roads/')) return;
+    errors.push(m.text());
   });
   page.on('pageerror', (e) => errors.push(String(e)));
   await isolateFromNetwork(page);

@@ -7,6 +7,12 @@
 .git
 .github
 data
+tools/swiss-data/cache
+tools/swiss-data/out
+apps/web/public/roads
+**/__pycache__
+**/.pytest_cache
+*.pbf
 *.db
 *.db-*
 .env

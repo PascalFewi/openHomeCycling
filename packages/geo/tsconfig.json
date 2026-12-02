@@ -1,7 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["ES2023", "DOM"]
+    "lib": ["ES2023", "DOM"],
+    // For reading test fixtures; the library itself uses no Node API.
+    "types": ["node"]
   },
   "include": ["src"]
 }

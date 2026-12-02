@@ -7,6 +7,7 @@ import { WorkoutPicker } from '../components/WorkoutPicker.tsx';
 import type { SensorSession } from '../devices/useSensor.ts';
 import type { TrainerSession } from '../devices/useTrainer.ts';
 import { km } from '../format.ts';
+import type { FreeRideStart } from '../roads/riding.ts';
 import {
   type ImportProgress,
   importGpx,
@@ -19,6 +20,8 @@ import type { WorkoutEntry } from '../workouts/library.ts';
 
 /** Route choice meaning: no route, ride a flat road without a map. */
 export const FLAT_ROAD_ID = 'flat-road';
+/** Route choice meaning: ride anywhere from the chosen start, turning at junctions. */
+export const FREE_RIDE_ID = 'free-ride';
 
 export interface RideChoice {
   routeId: string | null;
@@ -40,9 +43,13 @@ export function HomeScreen(props: {
   onNewWorkout: () => void;
   onEditWorkout: (entry: WorkoutEntry) => void;
   onCopyWorkout: (workout: Workout) => void;
-  onStart: (route: RouteSummary | null, workout: Workout | null) => void;
+  /** A route, a free ride, or null for the flat road. */
+  onStart: (route: RouteSummary | 'free-ride' | null, workout: Workout | null) => void;
   starting: boolean;
   startError: string | null;
+  /** Whether the road dataset is there, so free riding and route planning can be offered. */
+  roadsAvailable: boolean;
+  freeStart: FreeRideStart | null;
 }) {
   const { session, heartRate, settings, updateSettings, choice, onChoice } = props;
   const [demos, setDemos] = useState<RouteSummary[]>([]);
@@ -82,9 +89,14 @@ export function HomeScreen(props: {
   const routes = [...imported, ...demos];
   const selected = routes.find((r) => r.id === selectedId) ?? null;
   const flat = selectedId === FLAT_ROAD_ID;
+  const free = selectedId === FREE_RIDE_ID && props.freeStart !== null;
   const workout = props.workouts.find((e) => e.workout.id === choice.workoutId)?.workout ?? null;
-  const ready = (selected !== null || flat) && session.trainer !== null;
-  const routeLabel = flat ? 'the flat road' : selected?.name;
+  const ready = (selected !== null || flat || free) && session.trainer !== null;
+  const routeLabel = flat
+    ? 'the flat road'
+    : free
+      ? `a free ride from ${props.freeStart!.label}`
+      : selected?.name;
   const startLabel = props.starting
     ? 'Loading route…'
     : !routeLabel
@@ -135,11 +147,35 @@ export function HomeScreen(props: {
         <h2 id="route-heading">3. Route</h2>
         {workout && (
           <p className="meta">
-            A workout runs on time. If the route ends first, it starts again from the beginning.
+            A workout runs on time. If the route ends first, it starts again from the beginning. A
+            free ride never ends.
           </p>
         )}
         {listError && <p className="notice">{listError}</p>}
         <ul className="route-list" aria-label="Routes">
+          {props.roadsAvailable && (
+            <li>
+              <label className={free ? 'route selected' : 'route'}>
+                <input
+                  type="radio"
+                  name="route"
+                  value={FREE_RIDE_ID}
+                  checked={free}
+                  disabled={!props.freeStart}
+                  onChange={() => setSelectedId(FREE_RIDE_ID)}
+                />
+                <span className="route-name">Free ride</span>
+                <span className="route-stats">
+                  {props.freeStart
+                    ? `From ${props.freeStart.label}. Choose the way at every junction.`
+                    : 'Start anywhere in Switzerland and choose the way at every junction.'}
+                </span>
+              </label>
+              <a href="#/free" className="button">
+                {props.freeStart ? 'Change start' : 'Choose where to start'}
+              </a>
+            </li>
+          )}
           {routes.map((route) => (
             <li key={route.id}>
               <label className={route.id === selectedId ? 'route selected' : 'route'}>
@@ -153,7 +189,8 @@ export function HomeScreen(props: {
                 <span className="route-name">{route.name}</span>
                 <span className="route-stats">
                   {km(route.lengthM)} km · {Math.round(route.ascentM)} m climbing
-                  {route.source === 'imported' && ' · imported'}
+                  {route.source === 'imported' &&
+                    (route.id.startsWith('planned-') ? ' · planned' : ' · imported')}
                 </span>
                 {route.description && (
                   <span className="route-description">{route.description}</span>
@@ -188,6 +225,11 @@ export function HomeScreen(props: {
             </label>
           </li>
         </ul>
+        {props.roadsAvailable && (
+          <p>
+            <a href="#/plan">Plan a route on the map</a>
+          </p>
+        )}
         <GpxImport
           onImported={(id) => {
             void refreshImported().then(() => setSelectedId(id));
@@ -267,7 +309,7 @@ export function HomeScreen(props: {
           type="button"
           className="primary"
           disabled={!ready || props.starting}
-          onClick={() => props.onStart(flat ? null : selected, workout)}
+          onClick={() => props.onStart(flat ? null : free ? 'free-ride' : selected, workout)}
         >
           {startLabel}
         </button>

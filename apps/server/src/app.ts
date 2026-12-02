@@ -100,7 +100,8 @@ const CONTENT_SECURITY_POLICY = {
 
 export interface AppOptions {
   db: Database;
-  config: Pick<Config, 'trustProxy' | 'publicOrigin' | 'webDir'>;
+  config: Pick<Config, 'trustProxy' | 'publicOrigin' | 'webDir'> &
+    Partial<Pick<Config, 'roadsDir'>>;
   version?: string;
   now?: () => number;
 }
@@ -472,21 +473,38 @@ export function createApp({ db, config, version = 'dev', now = Date.now }: AppOp
 
   // The web app ---------------------------------------------------------------------------------
 
-  if (config.webDir) {
-    const root = config.webDir;
+  if (config.webDir || config.roadsDir) {
     app.use('*', async (c, next) => {
       await next();
       // Vite puts a content hash in every file name under assets/, so they never change.
-      // Everything else is checked with the server on each load, so updates show at once.
+      // Everything else is checked with the server on each load, so updates show at once; for
+      // the road dataset that also means a browser never mixes tiles from two builds.
       const immutable = c.req.path.startsWith('/assets/') && c.res.status === 200;
       c.res.headers.set(
         'Cache-Control',
         immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
       );
     });
+  }
+  // The road dataset, read in pieces with range requests.
+  if (config.roadsDir) {
+    app.use(
+      '/roads/*',
+      serveStatic({
+        root: config.roadsDir,
+        rewriteRequestPath: (path) => path.replace(/^\/roads/, ''),
+      }),
+    );
+  }
+  if (config.webDir) {
+    const root = config.webDir;
     app.use('*', serveStatic({ root }));
+    // A missing dataset is missing, not the app.
+    app.all('/roads/*', (c) => c.text('Not found', 404));
     // Any other page address is the app itself, which reads the rest from the URL.
     app.get('*', serveStatic({ root, path: 'index.html' }));
+  } else if (config.roadsDir) {
+    app.all('/roads/*', (c) => c.text('Not found', 404));
   }
 
   return app;

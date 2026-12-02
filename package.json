@@ -18,7 +18,8 @@
     "test": "pnpm -r test",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test",
     "test:e2e": "pnpm --filter @ohc/web test:e2e",
-    "dev:full": "OHC_API_PROXY=http://localhost:3000 pnpm --parallel --filter @ohc/web --filter @ohc/server dev"
+    "dev:full": "OHC_API_PROXY=http://localhost:3000 pnpm --parallel --filter @ohc/web --filter @ohc/server dev",
+    "roads:fetch": "node tools/swiss-data/fetch-dataset.ts apps/web/public/roads"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

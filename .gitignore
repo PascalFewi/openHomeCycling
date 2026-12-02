@@ -17,6 +17,13 @@ data/
 *.pbf
 *.pmtiles
 *.tif
+# ...except the small road dataset the browser tests ride on
+!apps/web/e2e/fixtures/*.pmtiles
+tools/swiss-data/cache/
+tools/swiss-data/out/
+apps/web/public/roads/
+__pycache__/
+.pytest_cache/
 test-results/
 playwright-report/
 dist-e2e/

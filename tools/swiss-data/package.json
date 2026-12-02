@@ -1,0 +1,19 @@
+{
+  "name": "@ohc/swiss-data",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Builds the road dataset (Python, see README.md) and fetches the published one.",
+  "scripts": {
+    "fetch": "node fetch-dataset.ts",
+    "bench": "node bench-route.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ohc/geo": "workspace:*",
+    "pmtiles": "^4.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11"
+  }
+}

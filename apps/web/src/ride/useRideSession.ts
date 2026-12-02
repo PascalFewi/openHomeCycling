@@ -1,4 +1,5 @@
 import {
+  type Course,
   createCourse,
   DEFAULT_BIKE,
   Ride,
@@ -11,7 +12,16 @@ import {
   type WorkoutPlayerState,
   type WorkoutSegment,
 } from '@ohc/core';
-import type { PreparedRoute } from '@ohc/geo';
+import {
+  buildProfile,
+  type FreeRide,
+  type Junction,
+  PLAN_AHEAD_M,
+  type PreparedRoute,
+  type RoadNetwork,
+  type TurnOption,
+} from '@ohc/geo';
+import { planAhead } from '../roads/riding.ts';
 import type { Trainer } from '@ohc/trainer';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Settings } from '../settings.ts';
@@ -23,6 +33,8 @@ const TICK_MS = 100;
  * up to two minutes keeps the ride clock right when the rider switches to another tab.
  */
 const MAX_CATCH_UP_S = 120;
+/** After the road ahead could not be loaded, wait this long before trying again. */
+const RETRY_ROADS_MS = 5000;
 
 /** The course used when a workout is ridden without a route: 10 km of flat road, looped. */
 const FLAT_ROAD = createCourse(
@@ -33,16 +45,52 @@ const FLAT_ROAD = createCourse(
   'Flat road',
 );
 
-/** What to ride: a route, a workout, or both. Without a route the ride is on a flat road. */
+/** A free ride: the path, planned ahead, through the road dataset. */
+export interface FreeRideSetup {
+  path: FreeRide;
+  network: RoadNetwork;
+  /** For example "Free ride from Klausenstrasse, Linthal". */
+  name: string;
+  attribution: string[];
+}
+
+/**
+ * What to ride: a route, a free ride, a workout, or a workout on either. Without a route or a
+ * free ride the ride is on a flat road.
+ */
 export interface RideSetup {
   route: PreparedRoute | null;
   workout: Workout | null;
+  freeRide?: FreeRideSetup | null;
 }
 
 export function rideName(setup: RideSetup): string {
   const { route, workout } = setup;
+  const free = setup.freeRide;
+  if (workout && free) return `${workout.name} on a free ride`;
+  if (free) return free.name;
   if (workout && route) return `${workout.name} on ${route.name}`;
   return workout?.name ?? route?.name ?? 'Flat road';
+}
+
+/** The engine's course for a free ride: the path's heights, smoothed like a route's. */
+function freeRideCourse(path: FreeRide, name: string): Course {
+  const raw = path.profile();
+  const smoothed = buildProfile(
+    raw.map((p) => p.distanceM),
+    raw.map((p) => p.elevationM),
+  );
+  return createCourse(smoothed, name);
+}
+
+export interface FreeRideSession {
+  path: FreeRide;
+  /** The next junction ahead, or null while the road ahead is being loaded. */
+  junction: Junction | null;
+  /** Take another road at the next junction. */
+  choose: (option: TurnOption) => void;
+  /** Changes whenever the planned path changes. */
+  version: number;
 }
 
 export interface WorkoutSession {
@@ -64,6 +112,9 @@ export interface WorkoutSession {
 export interface RideSession {
   name: string;
   state: RideState;
+  /** The course the engine rides: heights by distance. */
+  course: Course;
+  freeRide: FreeRideSession | null;
   /** The gradient the trainer was last asked for, or null while in ERG or before the start. */
   feltGrade: number | null;
   /** The ERG target last sent, or null while following the road. */
@@ -90,20 +141,72 @@ export function useRideSession(options: {
 }): RideSession {
   const { setup, settings, trainer, log } = options;
   const name = rideName(setup);
+  const free = setup.freeRide ?? null;
 
   const [ride] = useState(
     () =>
       new Ride({
-        course: setup.route ? createCourse(setup.route.profile, setup.route.name) : FLAT_ROAD,
+        course: free
+          ? freeRideCourse(free.path, name)
+          : setup.route
+            ? createCourse(setup.route.profile, setup.route.name)
+            : FLAT_ROAD,
         rider: {
           ...DEFAULT_BIKE,
           riderMassKg: settings.riderMassKg,
           bikeMassKg: settings.bikeMassKg,
         },
         maxCatchUpS: MAX_CATCH_UP_S,
+        // A free ride never ends by itself; the road ahead is planned as the rider goes.
+        openEnded: free !== null,
         // A workout runs on time, so the route starts over if it is too short.
-        loop: setup.workout !== null || setup.route === null,
+        loop: free === null && (setup.workout !== null || setup.route === null),
       }),
+  );
+
+  // Free riding: keep the road planned ahead of the rider, and follow the rider's turns.
+  const [freeVersion, setFreeVersion] = useState(0);
+  const [junction, setJunction] = useState<Junction | null>(() =>
+    free ? free.path.nextJunction(0) : null,
+  );
+  const planning = useRef(false);
+  const planAgain = useRef(false);
+  const retryAt = useRef(0);
+  const replan = useCallback(async () => {
+    if (!free) return;
+    if (planning.current) {
+      planAgain.current = true;
+      return;
+    }
+    if (performance.now() < retryAt.current) return;
+    planning.current = true;
+    try {
+      do {
+        planAgain.current = false;
+        await planAhead(free.network, free.path, ride.state.distanceM + PLAN_AHEAD_M);
+        ride.setCourse(freeRideCourse(free.path, name));
+        setFreeVersion((v) => v + 1);
+      } while (planAgain.current);
+    } catch (error) {
+      retryAt.current = performance.now() + RETRY_ROADS_MS;
+      log(
+        `Could not load the road ahead: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    } finally {
+      planning.current = false;
+    }
+  }, [free, ride, name, log]);
+  const choose = useCallback(
+    (option: TurnOption) => {
+      if (free?.path.choose(ride.state.distanceM, option)) {
+        // The junction's roads are loaded, so the chosen road is added at once; the rest of
+        // the road ahead may need tiles and follows in the background.
+        free.path.plan(ride.state.distanceM + PLAN_AHEAD_M);
+        setJunction(free.path.nextJunction(ride.state.distanceM));
+        void replan();
+      }
+    },
+    [free, ride, replan],
   );
   const [player] = useState(() =>
     setup.workout ? new WorkoutPlayer(setup.workout, { ftpW: settings.ftpW }) : null,
@@ -182,16 +285,16 @@ export function useRideSession(options: {
     // Leave ERG and level the road, so the trainer is easy to pedal after the ride.
     send({ kind: 'grade', grade: 0 });
     const finished: FinishedRide = {
-      routeId: setup.route?.id ?? null,
+      routeId: free ? 'free-ride' : (setup.route?.id ?? null),
       routeName: name,
-      track: setup.route?.track ?? null,
+      track: free ? free.path.track(ride.state.distanceM) : (setup.route?.track ?? null),
       startedAt: startedAt.current,
       recording: ride.recording,
       summary: summarizeRide(ride),
     };
     if (setup.workout?.test) finished.test = setup.workout.test;
     onFinished.current(finished);
-  }, [ride, setup, name, send]);
+  }, [ride, setup, free, name, send]);
 
   // The clock: advance the engine and the workout by real elapsed time, then tell the trainer.
   useEffect(() => {
@@ -222,11 +325,15 @@ export function useRideSession(options: {
         });
         if (command) send(command);
       }
+      if (free) {
+        if (current.distanceM + PLAN_AHEAD_M / 2 > free.path.plannedM) void replan();
+        setJunction(free.path.nextJunction(current.distanceM));
+      }
       setState(current);
       if (current.status === 'finished') reportFinish();
     }, TICK_MS);
     return () => clearInterval(timer);
-  }, [ride, player, control, send, reportFinish]);
+  }, [ride, player, control, send, reportFinish, free, replan]);
 
   // Keep the screen on while the ride screen is open.
   useEffect(() => {
@@ -311,5 +418,21 @@ export function useRideSession(options: {
         }
       : null;
 
-  return { name, state, feltGrade, ergTargetW, workout, start, togglePause, lap, finish };
+  const freeRide: FreeRideSession | null = free
+    ? { path: free.path, junction, choose, version: freeVersion }
+    : null;
+
+  return {
+    name,
+    state,
+    course: ride.course,
+    freeRide,
+    feltGrade,
+    ergTargetW,
+    workout,
+    start,
+    togglePause,
+    lap,
+    finish,
+  };
 }

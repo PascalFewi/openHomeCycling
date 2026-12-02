@@ -1,0 +1,16 @@
+{
+  "release": "roads-2026-12-02",
+  "repository": "PascalFewi/openHomeCycling",
+  "files": [
+    {
+      "name": "roads-switzerland.pmtiles",
+      "bytes": 57621030,
+      "sha256": "3728eaef44cc87736f42a15e2b012f19ef5b671c65a289875ce9538b6b4e44b8"
+    },
+    {
+      "name": "ATTRIBUTION.txt",
+      "bytes": 529,
+      "sha256": "b0c4257f501fc20e5a218644fa91493339d95fa2b44eae75d7438c099739faff"
+    }
+  ]
+}

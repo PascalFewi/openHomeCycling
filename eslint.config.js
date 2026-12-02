@@ -6,7 +6,13 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  globalIgnores(['**/dist/**', '**/dist-e2e/**', '**/coverage/**']),
+  globalIgnores([
+    '**/dist/**',
+    '**/dist-e2e/**',
+    '**/coverage/**',
+    'tools/swiss-data/cache/**',
+    'tools/swiss-data/out/**',
+  ]),
   js.configs.recommended,
   tseslint.configs.recommended,
   {

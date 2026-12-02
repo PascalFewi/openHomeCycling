@@ -89,6 +89,12 @@ export interface RideOptions {
    * workouts, which run on time rather than distance. Default false.
    */
   loop?: boolean;
+  /**
+   * The course is extended while riding (free riding), so reaching its end means the road
+   * ahead is not known yet: wait there instead of finishing. Cannot be combined with `loop`.
+   * Default false.
+   */
+  openEnded?: boolean;
 }
 
 /**
@@ -99,13 +105,14 @@ export interface RideOptions {
  * the same result.
  */
 export class Ride {
-  readonly course: Course;
   readonly tickHz: number;
 
+  #course: Course;
   readonly #params: PhysicsParams;
   readonly #autoPause: boolean;
   readonly #maxCatchUpS: number;
   readonly #loop: boolean;
+  readonly #openEnded: boolean;
   readonly #dt: number;
 
   #status: RideStatus = 'ready';
@@ -129,13 +136,33 @@ export class Ride {
     if (!Number.isInteger(tickHz) || tickHz <= 0) {
       throw new RangeError('tickHz must be a positive integer');
     }
-    this.course = options.course;
+    this.#course = options.course;
     this.tickHz = tickHz;
     this.#dt = 1 / tickHz;
     this.#params = createPhysicsParams(options.rider, options.environment);
     this.#autoPause = options.autoPause ?? true;
     this.#maxCatchUpS = options.maxCatchUpS ?? 5;
     this.#loop = options.loop ?? false;
+    this.#openEnded = options.openEnded ?? false;
+    if (this.#loop && this.#openEnded) {
+      throw new RangeError('A ride cannot both loop and be open-ended');
+    }
+  }
+
+  get course(): Course {
+    return this.#course;
+  }
+
+  /**
+   * Replace the course of an open-ended ride: the road behind the rider must be the same, the
+   * road ahead may be longer or different. The course may not end before the rider's position.
+   */
+  setCourse(course: Course): void {
+    if (!this.#openEnded) throw new Error('Only an open-ended ride can change its course');
+    if (course.lengthM < this.#distanceM) {
+      throw new RangeError('The new course ends before the rider’s position');
+    }
+    this.#course = course;
   }
 
   /** Position along the course for a distance ridden. */
@@ -253,7 +280,7 @@ export class Ride {
     this.#sampleTicks++;
     if (this.#sampleTicks === this.tickHz) this.#flushSample();
 
-    if (!this.#loop && this.#distanceM >= this.course.lengthM) {
+    if (!this.#loop && !this.#openEnded && this.#distanceM >= this.course.lengthM) {
       this.finish();
     } else if (this.#autoPause && this.#input.powerW === 0 && this.#speedMps === 0) {
       this.#enterPause('auto');

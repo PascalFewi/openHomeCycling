@@ -9,6 +9,13 @@
 # JavaScript, the same for every platform. The server needs no native add-ons (SQLite and
 # Argon2 are built into Node), so the final image is just Node and two folders.
 
+# The road dataset for free riding and route planning, pinned in dataset.json and checked by
+# its hash. A stage of its own, so it is downloaded again only when the pinned release changes.
+FROM --platform=$BUILDPLATFORM node:26-slim AS roads
+WORKDIR /src
+COPY tools/swiss-data/dataset.json tools/swiss-data/fetch-dataset.ts tools/swiss-data/
+RUN node tools/swiss-data/fetch-dataset.ts /roads
+
 FROM --platform=$BUILDPLATFORM node:26-slim AS build
 WORKDIR /src
 RUN npm install --global pnpm@12.25.1
@@ -27,6 +34,7 @@ ENV NODE_ENV=production \
 WORKDIR /app
 COPY --from=build /src/apps/server/dist/server.js /src/apps/server/dist/server.js.map ./
 COPY --from=build /src/apps/web/dist ./web
+COPY --from=roads /roads ./web/roads
 RUN mkdir /data && chown node:node /data
 USER node
 VOLUME /data

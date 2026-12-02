@@ -13,12 +13,15 @@ import { loadRouteFile, type RouteSummary } from './routes/catalog.ts';
 import { AccountScreen } from './screens/AccountScreen.tsx';
 import { BuilderScreen } from './screens/BuilderScreen.tsx';
 import { DiagnosticsScreen } from './screens/DiagnosticsScreen.tsx';
-import { HomeScreen, type RideChoice } from './screens/HomeScreen.tsx';
+import { FREE_RIDE_ID, HomeScreen, type RideChoice } from './screens/HomeScreen.tsx';
 import { LibraryScreen } from './screens/LibraryScreen.tsx';
+import { MapScreen } from './screens/MapScreen.tsx';
+import { loadRoadDataset } from './roads/dataset.ts';
+import { type FreeRideStart, prepareFreeRide } from './roads/riding.ts';
 import { RideScreen } from './screens/RideScreen.tsx';
 import { type RideSaved, SummaryScreen } from './screens/SummaryScreen.tsx';
 import { useSettings } from './settings.ts';
-import { browserRides } from './storage/db.ts';
+import { browserRides, routeStore } from './storage/db.ts';
 import { browserStores, createServerStores, StoresContext } from './storage/stores.ts';
 import { blankWorkout, copyWorkout, listWorkouts, type WorkoutEntry } from './workouts/library.ts';
 
@@ -36,13 +39,16 @@ type Screen =
  */
 type Page =
   | { name: 'none' }
-  | { name: 'diagnostics' | 'library' | 'account' }
+  | { name: 'diagnostics' | 'library' | 'account' | 'free' | 'plan' }
   | { name: 'workout'; id: string }
   | { name: 'invite'; token: string };
 
+const SIMPLE_PAGES = ['diagnostics', 'library', 'account', 'free', 'plan'] as const;
+
 function parsePage(hash: string): Page {
   const [, name = '', arg = ''] = /^#\/([a-z]+)(?:\/(.+))?$/.exec(hash) ?? [];
-  if (name === 'diagnostics' || name === 'library' || name === 'account') return { name };
+  const simple = SIMPLE_PAGES.find((p) => p === name);
+  if (simple) return { name: simple };
   if (name === 'workout' && arg) return { name, id: decodeURIComponent(arg) };
   if (name === 'invite' && arg) return { name, token: arg };
   return { name: 'none' };
@@ -93,6 +99,11 @@ export function App() {
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
   const [page, go] = usePage();
+  const [roadsAvailable, setRoadsAvailable] = useState(false);
+  const [freeStart, setFreeStart] = useState<FreeRideStart | null>(null);
+  useEffect(() => {
+    void loadRoadDataset().then((dataset) => setRoadsAvailable(dataset !== null));
+  }, []);
 
   const refreshWorkouts = useCallback(
     async (selectId?: string | null) => {
@@ -116,18 +127,35 @@ export function App() {
     [borrowed, workouts],
   );
 
-  const startRide = useCallback(async (summary: RouteSummary | null, workout: Workout | null) => {
-    setStarting(true);
-    setStartError(null);
-    try {
-      const route = summary ? prepareRoute(await loadRouteFile(summary)) : null;
-      setScreen({ name: 'ride', setup: { route, workout } });
-    } catch (error) {
-      setStartError(message(error));
-    } finally {
-      setStarting(false);
-    }
-  }, []);
+  const startRide = useCallback(
+    async (summary: RouteSummary | 'free-ride' | null, workout: Workout | null) => {
+      setStarting(true);
+      setStartError(null);
+      try {
+        if (summary === 'free-ride') {
+          const dataset = await loadRoadDataset();
+          if (!dataset || !freeStart)
+            throw new Error('The road map of Switzerland is not available');
+          const path = await prepareFreeRide(dataset.network, freeStart);
+          const freeRide = {
+            path,
+            network: dataset.network,
+            name: `Free ride from ${freeStart.label}`,
+            attribution: dataset.attribution,
+          };
+          setScreen({ name: 'ride', setup: { route: null, workout, freeRide } });
+          return;
+        }
+        const route = summary ? prepareRoute(await loadRouteFile(summary)) : null;
+        setScreen({ name: 'ride', setup: { route, workout } });
+      } catch (error) {
+        setStartError(message(error));
+      } finally {
+        setStarting(false);
+      }
+    },
+    [freeStart],
+  );
 
   const finishRide = useCallback(
     (ride: FinishedRide) => {
@@ -173,6 +201,24 @@ export function App() {
       }
       if (signedIn && page.name === 'account') {
         return <AccountScreen me={signedIn} onBack={home} />;
+      }
+      if (page.name === 'free' || page.name === 'plan') {
+        return (
+          <MapScreen
+            mode={page.name}
+            onBack={home}
+            onFreeRide={(start) => {
+              setFreeStart(start);
+              setChoice((c) => ({ ...c, routeId: FREE_RIDE_ID }));
+              home();
+            }}
+            onRoute={async (file) => {
+              await routeStore.put(file);
+              setChoice((c) => ({ ...c, routeId: file.id }));
+              home();
+            }}
+          />
+        );
       }
       if (signedIn && (page.name === 'library' || page.name === 'workout')) {
         return (
@@ -260,6 +306,8 @@ export function App() {
             onStart={(route, workout) => void startRide(route, workout)}
             starting={starting}
             startError={startError}
+            roadsAvailable={roadsAvailable}
+            freeStart={freeStart}
           />
         );
     }

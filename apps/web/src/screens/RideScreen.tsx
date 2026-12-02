@@ -1,18 +1,21 @@
 import type { Workout, WorkoutSegment } from '@ohc/core';
-import { useEffect, useState } from 'react';
+import { lv95ToWgs84, positionAt, type Track, type TurnOption } from '@ohc/geo';
+import { useEffect, useMemo, useState } from 'react';
 import { ElevationProfile } from '../components/ElevationProfile.tsx';
 import { Reading } from '../components/devices.tsx';
 import { WorkoutGraph } from '../components/WorkoutGraph.tsx';
 import type { TrainerSession } from '../devices/useTrainer.ts';
 import { clock, km, kmh, percent } from '../format.ts';
-import { RouteMap } from '../map/RouteMap.tsx';
+import { SwissMap } from '../map/SwissMap.tsx';
 import type { FinishedRide } from '../ride/export.ts';
 import {
+  type FreeRideSession,
   type RideSession,
   type RideSetup,
   useRideSession,
   type WorkoutSession,
 } from '../ride/useRideSession.ts';
+import { roadName } from '../roads/riding.ts';
 import type { Settings } from '../settings.ts';
 
 const EXTEND_S = 30;
@@ -52,7 +55,7 @@ export function RideScreen(props: {
         : state.status === 'finished'
           ? 'Finished'
           : 'Riding';
-  const loops = setup.workout !== null || route === null;
+  const loops = !setup.freeRide && (setup.workout !== null || route === null);
 
   return (
     <main className="ride">
@@ -125,10 +128,21 @@ export function RideScreen(props: {
         <Reading label="Climbed" unit="m" value={Math.round(state.ascentM)} />
       </dl>
 
+      {ride.freeRide && <TurnPanel free={ride.freeRide} distanceM={state.distanceM} />}
+
       {route && (
         <>
           <ElevationProfile profile={route.profile} distanceM={state.positionM} />
-          <RouteMap track={route.track} distanceM={state.positionM} />
+          <RouteRideMap track={route.track} distanceM={state.positionM} />
+        </>
+      )}
+      {ride.freeRide && (
+        <>
+          <ElevationProfile
+            profile={profileWindow(ride.course.points, state.distanceM)}
+            distanceM={Math.min(state.distanceM, PROFILE_BEHIND_M)}
+          />
+          <FreeRideMap free={ride.freeRide} distanceM={state.distanceM} />
         </>
       )}
 
@@ -172,21 +186,154 @@ export function RideScreen(props: {
         )}
         <p className="meta">
           Space: start, pause, resume · L: lap
+          {ride.freeRide && ' · ← ↑ →: turn at the next junction'}
           {workout && ' · N: next part · T: +30 s · E: ERG on/off · + / −: harder or easier'}
         </p>
       </div>
 
       {route && <p className="attribution">{route.attribution.join(' · ')}</p>}
+      {setup.freeRide && <p className="attribution">{setup.freeRide.attribution.join(' · ')}</p>}
     </main>
   );
 }
 
+/** Metres of road behind the rider shown on a free ride's elevation profile. */
+const PROFILE_BEHIND_M = 500;
+
+/** The part of a long course around the rider, with distances counted from its start. */
+function profileWindow(
+  points: readonly { distanceM: number; elevationM: number }[],
+  distanceM: number,
+): { distanceM: number; elevationM: number }[] {
+  const from = Math.max(0, distanceM - PROFILE_BEHIND_M);
+  const inside = points.filter((p) => p.distanceM >= from);
+  const before = points.filter((p) => p.distanceM < from).at(-1);
+  const window = before ? [before, ...inside] : inside;
+  const shifted = window.map((p) => ({
+    distanceM: Math.max(0, p.distanceM - from),
+    elevationM: p.elevationM,
+  }));
+  return shifted.length >= 2 ? shifted : [...shifted, { ...shifted[0]!, distanceM: 1 }];
+}
+
+function RouteRideMap(props: { track: Track; distanceM: number }) {
+  const line = useMemo(
+    () => props.track.points.map(({ lat, lon }) => ({ lat, lon })),
+    [props.track],
+  );
+  const position = positionAt(props.track, props.distanceM);
+  return <SwissMap line={line} position={position} label="Route map" />;
+}
+
+function FreeRideMap(props: { free: FreeRideSession; distanceM: number }) {
+  const { path, version } = props.free;
+  // The road from 1 km back to the end of what is planned; redrawn when the plan changes.
+  const from = Math.floor(props.distanceM / 500) * 500 - 1000;
+  // `path` changes inside without becoming a new object; `version` counts those changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const line = useMemo(() => path.line(from, path.plannedM), [path, version, from]);
+  const at = path.positionAt(props.distanceM);
+  const position = { ...lv95ToWgs84(at.e, at.n), bearingDeg: at.bearingDeg };
+  return <SwissMap line={line} position={position} label="Free ride map" />;
+}
+
+/** An arrow for a turn of `turnDeg` degrees (negative is left). */
+function turnArrow(option: TurnOption): string {
+  if (option.uTurn) return '↶';
+  const t = option.turnDeg;
+  if (t < -120) return '↙';
+  if (t < -30) return '←';
+  if (t < -10) return '↖';
+  if (t <= 10) return '↑';
+  if (t <= 30) return '↗';
+  if (t <= 120) return '→';
+  return '↘';
+}
+
+function turnWords(option: TurnOption): string {
+  if (option.uTurn) return 'Turn round';
+  const t = option.turnDeg;
+  if (Math.abs(t) <= 20) return 'Straight on';
+  const side = t < 0 ? 'left' : 'right';
+  if (Math.abs(t) <= 60) return `Bear ${side}`;
+  if (Math.abs(t) <= 120) return `Turn ${side}`;
+  return `Sharp ${side}`;
+}
+
+function TurnPanel(props: { free: FreeRideSession; distanceM: number }) {
+  const { junction, choose } = props.free;
+  if (!junction) {
+    return (
+      <section className="turns" aria-label="Next junction">
+        <p className="meta">Loading the road ahead…</p>
+      </section>
+    );
+  }
+  const toGo = Math.max(0, junction.atM - props.distanceM);
+  const single = junction.options.length === 1;
+  return (
+    <section className="turns" aria-label="Next junction">
+      <p className="turns-distance" data-testid="junction-distance">
+        {single && junction.selected.uTurn ? 'Road ends' : 'Junction'} in{' '}
+        {toGo >= 1000 ? `${km(toGo, 1)} km` : `${Math.round(toGo / 10) * 10} m`}
+        {junction.locked && !single && ' · keep going'}
+      </p>
+      <div className="turn-options" role="group" aria-label="Which way">
+        {junction.options.map((option) => {
+          const selected = option === junction.selected;
+          return (
+            <button
+              key={`${option.edge.id}-${option.forward}`}
+              type="button"
+              className={selected ? 'turn-option selected' : 'turn-option'}
+              aria-pressed={selected}
+              aria-label={`${turnWords(option)} onto ${roadName(option)}`}
+              disabled={junction.locked && !selected}
+              onClick={() => choose(option)}
+            >
+              <span className="turn-arrow" aria-hidden="true">
+                {turnArrow(option)}
+              </span>
+              <span>
+                {turnWords(option)}
+                <span className="turn-road">
+                  {roadName(option)}
+                  {option.surface === 'gravel' && ' · gravel'}
+                  {option.surface === 'unpaved' && ' · unpaved'}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/** Arrow keys pick the road at the next junction: the next one to the left or right, or straight on. */
+function pickByKey(free: FreeRideSession, code: string): void {
+  const junction = free.junction;
+  if (!junction || junction.locked) return;
+  const { options, selected } = junction;
+  const index = options.indexOf(selected);
+  let next: TurnOption | undefined;
+  if (code === 'ArrowLeft') next = options[Math.max(0, index - 1)];
+  else if (code === 'ArrowRight') next = options[Math.min(options.length - 1, index + 1)];
+  else if (code === 'ArrowUp') {
+    next = options.reduce((best, o) => (Math.abs(o.turnDeg) < Math.abs(best.turnDeg) ? o : best));
+  }
+  if (next && next !== selected) free.choose(next);
+}
+
 function useRideKeys(ride: RideSession) {
-  const { state, workout } = ride;
+  const { state, workout, freeRide } = ride;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement || event.repeat) return;
-      if (event.code === 'Space') {
+      if (freeRide && ['ArrowLeft', 'ArrowRight', 'ArrowUp'].includes(event.code)) {
+        event.preventDefault();
+        pickByKey(freeRide, event.code);
+      } else if (event.code === 'Space') {
         event.preventDefault();
         if (state.status === 'ready') ride.start();
         else ride.togglePause();
@@ -202,7 +349,7 @@ function useRideKeys(ride: RideSession) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [ride, state.status, workout]);
+  }, [ride, state.status, workout, freeRide]);
 }
 
 /** What the current part of the workout is called. */

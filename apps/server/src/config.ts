@@ -8,6 +8,11 @@ export interface Config {
   /** Folder with the built web app, or null to serve only the API. */
   webDir: string | null;
   /**
+   * Folder with the road dataset, served at `/roads/`, to use another dataset than the one in
+   * the web app's `roads/` folder (for example a newer build). Null to use that one.
+   */
+  roadsDir: string | null;
+  /**
    * Trust `X-Forwarded-For` and `X-Forwarded-Proto` from a reverse proxy in front of the server
    * (Tailscale Serve, Cloudflare Tunnel, Caddy). Only safe when the server cannot be reached
    * except through that proxy.
@@ -45,6 +50,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     port,
     dataDir: resolve(env.OHC_DATA_DIR ?? 'data'),
     webDir: env.OHC_WEB_DIR === '' ? null : resolve(env.OHC_WEB_DIR ?? '../web/dist'),
+    roadsDir: env.OHC_ROADS_DIR ? resolve(env.OHC_ROADS_DIR) : null,
     trustProxy: flag(env.OHC_TRUST_PROXY, 'OHC_TRUST_PROXY'),
     publicOrigin,
   };

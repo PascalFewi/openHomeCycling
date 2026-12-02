@@ -157,23 +157,25 @@ Status (2026-12-02): all steps built. The acceptance path (first account becomes
 
 Goal: free ride. Start anywhere in Switzerland, choose turns at junctions, with correct gradients everywhere.
 
-1. Spike first: process one canton end to end to measure dataset size, build time and gradient quality before committing to the format.
-2. Road filter (`MAP-2`): OSM ways a bicycle may legally and sensibly use. Motorways and bicycle-prohibited roads excluded; unpaved surfaces kept and flagged.
-3. Graph build: nodes at junctions, edges with geometry resampled at roughly 10 m, turn restrictions and one-way rules.
-4. Elevation (`MAP-3`): sample swissALTI3D at 2 m from the downloaded tiles.
-5. Bridges and tunnels (`MAP-5`): replace terrain heights with a linear interpolation between the structure's end points. The matching and interpolation already exist from M3 (`packages/geo/src/structures.ts`); here they run over the whole graph from the OSM extract instead of per route through Overpass.
-6. Smoothing and validation: remove spikes, clamp implausible gradients, compare a set of known climbs against published figures.
-7. Dataset format (`HST-3`): spatially tiled graph in a single range-requestable archive, so a browser loads only the tiles around the rider and any static host can serve it.
-8. Client: graph reader, free-ride mode (`MAP-6`) with turn prompts ahead of each junction and "straight on" as the default, and a start-point picker on the map.
-9. Routing (`MAP-7`): shortest and least-climbing A-to-B on the same graph, in a web worker.
-10. Publish the dataset as a release artefact with licence and attribution files, and a documented rebuild command.
+1. Spike first: the pipeline was run on Uri and Glarus (6,600 km of road, Furka and Klausen, many tunnels and galleries) before the national build. Result: 2.3 MB in 94 tiles, two minutes to build, both bundled climbs within 0.1 % of their swisstopo profiles. The spike also found the two problems fixed in steps 3 and 5.
+2. Road filter (`MAP-2`): OSM ways a bicycle may legally and sensibly use. Motorways, trunk roads and bicycle-prohibited roads are excluded, footways need a bicycle permission, and one-way rules keep their bicycle exceptions. Unpaved surfaces are kept and flagged. Added: driveways and parking aisles are left out, so free riding does not offer a turn at every house. The tag rules come from the author's isobike pipeline.
+3. Graph build: ways are cut at junctions and merged until each edge is a road between two junctions; changes of class, surface, structure or name stay as nodes. Revised: OpenStreetMap is read with pyosmium, streaming, because pyrosm needed more than 23 GB for the country. Revised: turn restrictions are not modelled; in Switzerland they are almost all for motor traffic, and a rider can always walk a turn.
+4. Elevation (`MAP-3`): swissALTI3D at 2 m, sampled every 10 m along each road in LV95.
+5. Bridges and tunnels (`MAP-5`): straight lines between their ends, run over the whole graph. Added after the spike: at a portal or abutment the terrain model still gives the hillside (on the Klausenpass a portal read 6 m high), so a structure's end takes the height of the road outside it, fitted over 150 m and ignoring cuttings and walls. A junction inside a run of bridges is interpolated along it.
+6. Smoothing and validation: 30 m within each road in the dataset, then the app's 60 m and 25 % grade limit over the ridden path. Each build checks the bundled climbs against their swisstopo profiles and lists the steepest paved roads.
+7. Dataset format (`HST-3`): one PMTiles archive of zoom-12 tiles in the project's own compact format ([DATASET.md](DATASET.md)). Each road is in the tile of both its junctions, so loading a junction's tile shows every way out.
+8. Client: tile reader and road graph (`packages/geo`), free-ride mode (`MAP-6`) with the roads at the next junction and arrow-key choice, "straight on" as the default, a choice that locks 50 m before the junction so the gradient under the rider never jumps, and a start picker with map clicks and suggested places. The engine got open-ended rides whose course grows ahead of the rider.
+9. Routing (`MAP-7`): shortest and least-climbing A-to-B on the same graph, preferring paved roads, saved as a route. Revised: it runs in the page, loading the tiles along the way in parallel and yielding regularly so the page stays responsive, instead of in a worker that would need its own copy of the loaded roads.
+10. Publish: the dataset is a GitHub release (`roads-YYYY-MM-DD`) with its attribution, pinned by hash in `tools/swiss-data/dataset.json`. GitHub Pages and the Docker image serve it next to the app, so no third party sees where anyone rides.
 
 Done when: a free ride over a pass with a tunnel and a bridge shows no gradient spikes, and the route planner returns a cross-country route in a few seconds.
 
+Status (2026-12-02): all steps built. The national dataset has 190,000 km of road in 58 MB, built in half an hour. Furka and Klausen climb within 0.1 % of their swisstopo profiles, and the Klausen tunnel no longer makes a step. The flat Lake Zurich route climbs 4.6 % less, from small differences in its 110 m of rises. 0.4 % of paved roads are steeper than 20 % over 100 m; checked samples are real farm and forest roads, apart from a tunnel with a side road inside it, which led to treating junctions inside structures separately. Route planning, measured without the network: Bern to Zürich (115 km) in 2 s, Geneva to Romanshorn (336 km) in 6 s, Basel to Lugano (290 km) in 6 to 8 s; in the browser, Bern to Zürich took 2.1 s. Free riding and route planning run in browser tests on a small dataset around Linthal, and against the national dataset with the real map by hand. Still open: a free ride on a real trainer.
+
 Risks:
 
-- Dataset size. If the country does not fit a comfortable download, ship per-canton archives.
-- Licensing. The dataset is a derived database of OpenStreetMap and therefore under ODbL, separate from the MIT code. The swisstopo terms for redistributing derived elevation values must be read and confirmed before the first publication.
+- ~~Dataset size.~~ Resolved: see the status above. Per-canton archives remain possible with `pmtiles extract`.
+- ~~Licensing.~~ Resolved: the dataset is under ODbL, separate from the MIT code; swisstopo's terms allow distributing derived elevations with the source named (verification log).
 
 ### M7. Version 1.0
 

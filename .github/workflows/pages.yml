@@ -32,6 +32,12 @@ jobs:
       - run: pnpm build
         env:
           VITE_BASE: /${{ github.event.repository.name }}/
+      # The road dataset, served next to the app so no other site learns where anyone rides.
+      - uses: actions/cache@v6
+        with:
+          path: roads
+          key: roads-${{ hashFiles('tools/swiss-data/dataset.json') }}
+      - run: node tools/swiss-data/fetch-dataset.ts roads && cp -r roads apps/web/dist/roads
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

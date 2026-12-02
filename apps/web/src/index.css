@@ -683,3 +683,94 @@ a.button {
 .library-card p {
   margin: 0.25rem 0;
 }
+
+/* Free riding: the roads at the next junction. */
+.turns {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0;
+}
+
+.turns-distance {
+  margin: 0 0 0.5rem;
+  font-weight: 600;
+}
+
+.turn-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.turn-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: left;
+}
+
+.turn-option.selected {
+  border-color: currentColor;
+  font-weight: 600;
+}
+
+.turn-arrow {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.turn-road {
+  display: block;
+  color: var(--muted);
+  font-weight: normal;
+  font-size: 0.9em;
+}
+
+/* Choosing a start or planning a route on the map. */
+.map-frame.picking .map {
+  cursor: crosshair;
+}
+
+.places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.map-pin {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
+}
+
+.map-pin-start {
+  background: #1b7f3b;
+}
+
+.map-pin-end {
+  background: #c8102e;
+}
+
+.start-choice,
+.plan-result {
+  margin: 1rem 0;
+}
+
+.plan-ends {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+}
+
+.plan-ends dd {
+  margin: 0;
+}
+
+.route-list li > a.button {
+  align-self: center;
+  white-space: nowrap;
+}
