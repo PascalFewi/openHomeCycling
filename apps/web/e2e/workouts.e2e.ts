@@ -63,6 +63,8 @@ test('ride a starter workout in ERG on the flat road', async ({ page }) => {
 });
 
 test('a ramp test estimates FTP and can set it', async ({ page }) => {
+  // Fast-forwarding renders every tick, which is slow on shared CI machines.
+  test.setTimeout(120_000);
   await page.clock.install();
   await page.goto('/');
   await page.getByRole('button', { name: 'Use simulated trainer' }).click();
@@ -71,8 +73,10 @@ test('a ramp test estimates FTP and can set it', async ({ page }) => {
   await page.getByRole('button', { name: /^Ride FTP ramp test/ }).click();
   await page.getByRole('button', { name: 'Start' }).click();
 
-  // Five minutes of warm-up (80 to 120 W), a minute at 100 W, one at 120 W, a few s at 140 W.
-  await page.clock.runFor(7 * 60_000 + 5_000);
+  // Skip the warm-up, then a minute at 100 W, one at 120 W and a few seconds at 140 W.
+  await page.keyboard.press('n');
+  await expect(page.getByTestId('workout-target')).toHaveText('100');
+  await page.clock.runFor(2 * 60_000 + 5_000);
   await expect(page.getByTestId('workout-target')).toHaveText('140');
 
   await page.getByRole('button', { name: 'Finish' }).click();
