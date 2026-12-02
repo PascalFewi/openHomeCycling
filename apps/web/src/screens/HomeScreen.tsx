@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Workout } from '@ohc/core';
 import { prepareRoute } from '@ohc/geo';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BluetoothNotice, SensorRow, TrainerPanel } from '../components/devices.tsx';
+import { RecentRides } from '../components/RecentRides.tsx';
+import { WorkoutPicker } from '../components/WorkoutPicker.tsx';
 import type { SensorSession } from '../devices/useSensor.ts';
 import type { TrainerSession } from '../devices/useTrainer.ts';
 import { km } from '../format.ts';
@@ -12,21 +15,38 @@ import {
 } from '../routes/catalog.ts';
 import type { Settings } from '../settings.ts';
 import { routeStore } from '../storage/db.ts';
+import type { WorkoutEntry } from '../workouts/library.ts';
+
+/** Route choice meaning: no route, ride a flat road without a map. */
+export const FLAT_ROAD_ID = 'flat-road';
+
+export interface RideChoice {
+  routeId: string | null;
+  workoutId: string | null;
+}
 
 export function HomeScreen(props: {
   session: TrainerSession;
   heartRate: SensorSession<number>;
   settings: Settings;
   updateSettings: (change: Partial<Settings>) => void;
-  onStart: (route: RouteSummary) => void;
+  choice: RideChoice;
+  onChoice: (change: Partial<RideChoice>) => void;
+  workouts: WorkoutEntry[];
+  onWorkoutsChanged: (selectId?: string | null) => void;
+  onNewWorkout: () => void;
+  onEditWorkout: (workout: Workout) => void;
+  onCopyWorkout: (workout: Workout) => void;
+  onStart: (route: RouteSummary | null, workout: Workout | null) => void;
   starting: boolean;
   startError: string | null;
 }) {
-  const { session, heartRate, settings, updateSettings } = props;
+  const { session, heartRate, settings, updateSettings, choice, onChoice } = props;
   const [demos, setDemos] = useState<RouteSummary[]>([]);
   const [imported, setImported] = useState<RouteSummary[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [listError, setListError] = useState<string | null>(null);
+  const selectedId = choice.routeId;
+  const setSelectedId = (routeId: string | null) => onChoice({ routeId });
 
   const refreshImported = useCallback(async () => {
     try {
@@ -58,6 +78,17 @@ export function HomeScreen(props: {
 
   const routes = [...imported, ...demos];
   const selected = routes.find((r) => r.id === selectedId) ?? null;
+  const flat = selectedId === FLAT_ROAD_ID;
+  const workout = props.workouts.find((e) => e.workout.id === choice.workoutId)?.workout ?? null;
+  const ready = (selected !== null || flat) && session.trainer !== null;
+  const routeLabel = flat ? 'the flat road' : selected?.name;
+  const startLabel = props.starting
+    ? 'Loading route…'
+    : !routeLabel
+      ? 'Choose a route'
+      : workout
+        ? `Ride ${workout.name} on ${routeLabel}`
+        : `Ride ${routeLabel}`;
 
   return (
     <main>
@@ -81,8 +112,27 @@ export function HomeScreen(props: {
         </p>
       </section>
 
+      <section aria-labelledby="workout-heading">
+        <h2 id="workout-heading">2. Workout</h2>
+        <WorkoutPicker
+          entries={props.workouts}
+          selectedId={choice.workoutId}
+          onSelect={(workoutId) => onChoice({ workoutId })}
+          ftpW={settings.ftpW}
+          onNew={props.onNewWorkout}
+          onEdit={props.onEditWorkout}
+          onCopy={props.onCopyWorkout}
+          onChanged={props.onWorkoutsChanged}
+        />
+      </section>
+
       <section aria-labelledby="route-heading">
-        <h2 id="route-heading">2. Route</h2>
+        <h2 id="route-heading">3. Route</h2>
+        {workout && (
+          <p className="meta">
+            A workout runs on time. If the route ends first, it starts again from the beginning.
+          </p>
+        )}
         {listError && <p className="notice">{listError}</p>}
         <ul className="route-list" aria-label="Routes">
           {routes.map((route) => (
@@ -119,6 +169,19 @@ export function HomeScreen(props: {
               )}
             </li>
           ))}
+          <li>
+            <label className={flat ? 'route selected' : 'route'}>
+              <input
+                type="radio"
+                name="route"
+                value={FLAT_ROAD_ID}
+                checked={flat}
+                onChange={() => setSelectedId(FLAT_ROAD_ID)}
+              />
+              <span className="route-name">Flat road</span>
+              <span className="route-stats">No map, no climbs. Good for workouts.</span>
+            </label>
+          </li>
         </ul>
         <GpxImport
           onImported={(id) => {
@@ -128,8 +191,16 @@ export function HomeScreen(props: {
       </section>
 
       <section aria-labelledby="settings-heading">
-        <h2 id="settings-heading">3. Settings</h2>
+        <h2 id="settings-heading">4. Settings</h2>
         <div className="settings">
+          <NumberField
+            label="Your FTP"
+            unit="W"
+            value={settings.ftpW}
+            min={50}
+            max={700}
+            onChange={(ftpW) => updateSettings({ ftpW: Math.round(ftpW) })}
+          />
           <NumberField
             label="Your weight"
             unit="kg"
@@ -176,16 +247,14 @@ export function HomeScreen(props: {
         <button
           type="button"
           className="primary"
-          disabled={!selected || !session.trainer || props.starting}
-          onClick={() => selected && props.onStart(selected)}
+          disabled={!ready || props.starting}
+          onClick={() => props.onStart(flat ? null : selected, workout)}
         >
-          {props.starting
-            ? 'Loading route…'
-            : selected
-              ? `Ride ${selected.name}`
-              : 'Choose a route'}
+          {startLabel}
         </button>
       </section>
+
+      <RecentRides />
     </main>
   );
 }

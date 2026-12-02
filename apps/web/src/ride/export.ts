@@ -7,11 +7,17 @@ import {
   writeGpxActivity,
 } from '@ohc/formats';
 import { positionAt, type Track } from '@ohc/geo';
+import { download, slug } from '../download.ts';
 
 export interface FinishedRide {
-  routeId: string;
+  /** Null for the flat road. */
+  routeId: string | null;
+  /** What the ride is called: the workout, the route, or both. */
   routeName: string;
-  track: Track;
+  /** Null when the ride had no map, so there are no positions to export. */
+  track: Track | null;
+  /** Set when the ride was a fitness test whose result can be computed. */
+  test?: 'ramp';
   startedAt: Date;
   recording: RideRecording;
   summary: RideSummary;
@@ -42,11 +48,11 @@ export function toFitActivity(ride: FinishedRide): FitActivity {
 
   return {
     records: samples.map((sample) => {
-      const position = positionAt(ride.track, sample.distanceM);
+      const position = ride.track ? positionAt(ride.track, sample.positionM) : null;
       return {
         time: timeAt(ride, sample.elapsedS),
-        lat: position.lat,
-        lon: position.lon,
+        lat: position?.lat,
+        lon: position?.lon,
         altitudeM: sample.elevationM,
         distanceM: sample.distanceM,
         speedMps: sample.speedMps,
@@ -75,9 +81,11 @@ export function toFitActivity(ride: FinishedRide): FitActivity {
   };
 }
 
-export function toGpx(ride: FinishedRide): string {
+/** GPX needs positions, so it exists only for rides on a map. */
+export function toGpx(ride: FinishedRide & { track: Track }): string {
+  const { track } = ride;
   const points: GpxActivityPoint[] = ride.recording.samples.map((sample) => {
-    const position = positionAt(ride.track, sample.distanceM);
+    const position = positionAt(track, sample.positionM);
     return {
       time: timeAt(ride, sample.elapsedS),
       lat: position.lat,
@@ -93,13 +101,7 @@ export function toGpx(ride: FinishedRide): string {
 
 export function exportFileName(ride: FinishedRide, extension: 'fit' | 'gpx'): string {
   const date = ride.startedAt.toISOString().slice(0, 16).replace('T', '-').replace(':', '');
-  const slug = ride.routeName
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
-  return `openHomeCycling-${date}-${slug || 'ride'}.${extension}`;
+  return `openHomeCycling-${date}-${slug(ride.routeName) || 'ride'}.${extension}`;
 }
 
 export function downloadFit(ride: FinishedRide): void {
@@ -110,15 +112,6 @@ export function downloadFit(ride: FinishedRide): void {
   );
 }
 
-export function downloadGpx(ride: FinishedRide): void {
+export function downloadGpx(ride: FinishedRide & { track: Track }): void {
   download(toGpx(ride), 'application/gpx+xml', exportFileName(ride, 'gpx'));
-}
-
-function download(content: BlobPart, type: string, fileName: string): void {
-  const url = URL.createObjectURL(new Blob([content], { type }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

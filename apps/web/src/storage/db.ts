@@ -1,13 +1,17 @@
 /**
- * The browser's IndexedDB, wrapped just enough for two key-value stores:
+ * The browser's IndexedDB, wrapped just enough for a few key-value stores:
  * - `elevations`: heights fetched from swisstopo, so a route is only fetched once.
  * - `routes`: routes the rider imported, so they survive a reload.
+ * - `workouts`: workouts the rider built or imported.
+ * - `rides`: finished rides, so they can be downloaded again later.
  */
+import { validateWorkout, type Workout } from '@ohc/core';
 import type { ElevationCache, RouteFile } from '@ohc/geo';
+import type { FinishedRide } from '../ride/export.ts';
 
 const DB_NAME = 'openHomeCycling';
-const DB_VERSION = 1;
-type StoreName = 'elevations' | 'routes';
+const DB_VERSION = 2;
+type StoreName = 'elevations' | 'routes' | 'workouts' | 'rides';
 
 let opening: Promise<IDBDatabase> | null = null;
 
@@ -17,8 +21,9 @@ function open(): Promise<IDBDatabase> {
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains('elevations')) db.createObjectStore('elevations');
-      if (!db.objectStoreNames.contains('routes'))
-        db.createObjectStore('routes', { keyPath: 'id' });
+      for (const store of ['routes', 'workouts', 'rides']) {
+        if (!db.objectStoreNames.contains(store)) db.createObjectStore(store, { keyPath: 'id' });
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => {
@@ -69,4 +74,50 @@ export const routeStore = {
   list: () => run<RouteFile[]>('routes', 'readonly', (s) => s.getAll()),
   put: (route: RouteFile) => run('routes', 'readwrite', (s) => s.put(route)).then(() => undefined),
   delete: (id: string) => run('routes', 'readwrite', (s) => s.delete(id)).then(() => undefined),
+};
+
+/**
+ * Where the rider's own workouts are kept. The server will implement the same interface in
+ * milestone 5, so screens do not care where workouts live.
+ */
+export interface WorkoutRepository {
+  list(): Promise<Workout[]>;
+  put(workout: Workout): Promise<void>;
+  delete(id: string): Promise<void>;
+}
+
+export const workoutStore: WorkoutRepository = {
+  async list() {
+    const stored = await run<unknown[]>('workouts', 'readonly', (s) => s.getAll());
+    // A workout that no longer validates (for example after a format change) is skipped, not
+    // allowed to break the list.
+    return stored.flatMap((value) => {
+      try {
+        return [validateWorkout(value)];
+      } catch {
+        return [];
+      }
+    });
+  },
+  put: (workout) => run('workouts', 'readwrite', (s) => s.put(workout)).then(() => undefined),
+  delete: (id) => run('workouts', 'readwrite', (s) => s.delete(id)).then(() => undefined),
+};
+
+export interface StoredRide extends FinishedRide {
+  id: string;
+}
+
+export interface RideRepository {
+  list(): Promise<StoredRide[]>;
+  put(ride: StoredRide): Promise<void>;
+  delete(id: string): Promise<void>;
+}
+
+export const rideStore: RideRepository = {
+  async list() {
+    const rides = await run<StoredRide[]>('rides', 'readonly', (s) => s.getAll());
+    return rides.sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
+  },
+  put: (ride) => run('rides', 'readwrite', (s) => s.put(ride)).then(() => undefined),
+  delete: (id) => run('rides', 'readwrite', (s) => s.delete(id)).then(() => undefined),
 };

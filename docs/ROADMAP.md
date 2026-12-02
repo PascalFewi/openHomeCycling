@@ -1,6 +1,6 @@
 # Roadmap
 
-Last reviewed: 2026-12-01
+Last reviewed: 2026-12-02
 
 This is the build order for openHomeCycling. Each milestone ends in something a person can ride or use, and has explicit exit criteria. Requirement IDs (for example `TRN-2`) refer to [REQUIREMENTS.md](REQUIREMENTS.md). Facts we checked against live services or current documentation are listed in [the verification log](REQUIREMENTS.md#verification-log).
 
@@ -121,14 +121,17 @@ Goal: build a workout, ride it in ERG mode, and exchange files with other platfo
 
 1. Workout model (`WKT-1`): steps with duration and target (percentage of FTP, absolute watts, ramp, free ride), repeats, cadence targets, text cues. JSON schema with a version field.
 2. Workout player in the engine: current step, target power, time remaining, skip, extend, intensity bias (plus or minus a percentage).
-3. ERG control: target power to the trainer, with a short ramp between steps; free-ride steps switch back to gradient or a fixed resistance.
+3. ERG control: target power to the trainer; free-ride steps and "ERG off" switch back to the road gradient. Revised after checking current practice: no ramp between steps in the app, because trainers already ease into a new target and an extra ramp would shorten short intervals. Targets are clamped and rounded to the range the trainer reports.
 4. Workout HUD: target versus actual power, step list, interval countdown, cues.
 5. Builder UI (`WKT-2`): add, reorder and edit steps, live graph, duration and load estimate.
 6. ZWO import and export (`WKT-6`) for the commonly used elements; unknown elements are reported, not silently dropped.
 7. Local storage for workouts and ride history in IndexedDB, behind a repository interface the server will implement later.
 8. A starter set of built-in workouts, including an FTP ramp test.
+9. Added while building: a workout is ridden on a route, which starts over if the workout outlasts it, or on a flat road without a map. The engine got a looping option for this.
 
 Done when: an imported ZWO file rides correctly end to end on a real trainer, and a round trip (import, export, import) is lossless for the supported elements.
+
+Status (2026-12-02): all steps built and tested against the simulated trainer. Round trips are lossless in unit tests for a Zwift-style file, a workout in watts and every starter workout. The ramp test computes FTP as 75 % of the best minute and can set it. Still open: an imported ZWO file ridden on a real trainer. Laps are recorded at each workout step, but the FIT file still has a single lap; writing one lap per step is a small follow-up.
 
 ### M5. Server, accounts and the library
 

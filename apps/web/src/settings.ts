@@ -3,6 +3,8 @@ import { useCallback, useState } from 'react';
 export interface Settings {
   riderMassKg: number;
   bikeMassKg: number;
+  /** Functional threshold power in watts; workouts in % of FTP are scaled by it. */
+  ftpW: number;
   /** Share of the road gradient the trainer applies, 0 to 1. */
   trainerDifficulty: number;
   /** Steepest gradient sent to the trainer, as a fraction. */
@@ -12,6 +14,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   riderMassKg: 75,
   bikeMassKg: 9,
+  ftpW: 200,
   trainerDifficulty: 0.5,
   maxTrainerGrade: 0.15,
 };
@@ -31,6 +34,7 @@ export function sanitizeSettings(value: unknown): Settings {
   return {
     riderMassKg: pick('riderMassKg', 30, 200),
     bikeMassKg: pick('bikeMassKg', 3, 30),
+    ftpW: pick('ftpW', 50, 700),
     trainerDifficulty: pick('trainerDifficulty', 0, 1),
     maxTrainerGrade: pick('maxTrainerGrade', 0.02, 0.25),
   };

@@ -1,17 +1,58 @@
+import { rampTestFtpW } from '@ohc/core';
+import { useState } from 'react';
 import { Reading } from '../components/devices.tsx';
 import { clock, km, kmh } from '../format.ts';
 import { downloadFit, downloadGpx, type FinishedRide } from '../ride/export.ts';
 
-export function SummaryScreen(props: { ride: FinishedRide; onDone: () => void }) {
+export function SummaryScreen(props: {
+  ride: FinishedRide;
+  /** Whether the ride was kept in the browser's ride history. */
+  saved: boolean | null;
+  ftpW: number;
+  onSetFtp: (ftpW: number) => void;
+  onDone: () => void;
+}) {
   const { ride } = props;
-  const { summary } = ride;
+  const { summary, track } = ride;
   const hasData = ride.recording.samples.length > 0;
+  const testFtpW = ride.test === 'ramp' ? rampTestFtpW(ride.recording.samples) : null;
+  const [ftpSet, setFtpSet] = useState(false);
+
   return (
     <main>
       <header>
         <h1>Ride complete</h1>
         <p>{ride.routeName}</p>
       </header>
+
+      {ride.test === 'ramp' && (
+        <section aria-labelledby="test-heading">
+          <h2 id="test-heading">Ramp test result</h2>
+          {testFtpW === null ? (
+            <p>The test needs at least one minute of riding to estimate your FTP.</p>
+          ) : (
+            <>
+              <p>
+                Estimated FTP: <strong data-testid="test-ftp">{testFtpW}</strong> W (75 % of your
+                best minute). Your current setting is {props.ftpW} W.
+              </p>
+              {ftpSet ? (
+                <p role="status">Your FTP is now {testFtpW} W.</p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    props.onSetFtp(testFtpW);
+                    setFtpSet(true);
+                  }}
+                >
+                  Use {testFtpW} W as my FTP
+                </button>
+              )}
+            </>
+          )}
+        </section>
+      )}
 
       <section aria-labelledby="summary-heading">
         <h2 id="summary-heading">Summary</h2>
@@ -34,8 +75,11 @@ export function SummaryScreen(props: { ride: FinishedRide; onDone: () => void })
       <section aria-labelledby="export-heading">
         <h2 id="export-heading">Save your ride</h2>
         <p>
-          Upload the FIT file to Strava, intervals.icu, TrainingPeaks or Garmin Connect. The ride is
-          not stored in the browser yet, so download it before you leave this page.
+          Upload the FIT file to Strava, intervals.icu, TrainingPeaks or Garmin Connect.{' '}
+          {props.saved === true &&
+            'The ride is also kept in this browser under Recent rides on the home screen.'}
+          {props.saved === false &&
+            'The ride could not be kept in this browser, so download it before you leave this page.'}
         </p>
         <div className="actions">
           <button
@@ -46,11 +90,20 @@ export function SummaryScreen(props: { ride: FinishedRide; onDone: () => void })
           >
             Download FIT
           </button>
-          <button type="button" disabled={!hasData} onClick={() => downloadGpx(ride)}>
-            Download GPX
-          </button>
+          {track && (
+            <button
+              type="button"
+              disabled={!hasData}
+              onClick={() => downloadGpx({ ...ride, track })}
+            >
+              Download GPX
+            </button>
+          )}
         </div>
         {!hasData && <p>Nothing was recorded.</p>}
+        {!track && hasData && (
+          <p className="meta">This ride had no map, so there is no GPX file; FIT has everything.</p>
+        )}
       </section>
 
       <button type="button" onClick={props.onDone}>

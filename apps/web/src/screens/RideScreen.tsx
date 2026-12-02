@@ -1,16 +1,25 @@
-import type { PreparedRoute } from '@ohc/geo';
+import type { Workout, WorkoutSegment } from '@ohc/core';
 import { useEffect, useState } from 'react';
 import { ElevationProfile } from '../components/ElevationProfile.tsx';
 import { Reading } from '../components/devices.tsx';
+import { WorkoutGraph } from '../components/WorkoutGraph.tsx';
 import type { TrainerSession } from '../devices/useTrainer.ts';
 import { clock, km, kmh, percent } from '../format.ts';
 import { RouteMap } from '../map/RouteMap.tsx';
 import type { FinishedRide } from '../ride/export.ts';
-import { useRideSession } from '../ride/useRideSession.ts';
+import {
+  type RideSession,
+  type RideSetup,
+  useRideSession,
+  type WorkoutSession,
+} from '../ride/useRideSession.ts';
 import type { Settings } from '../settings.ts';
 
+const EXTEND_S = 30;
+const BIAS_STEP = 0.01;
+
 export function RideScreen(props: {
-  route: PreparedRoute;
+  setup: RideSetup;
   settings: Settings;
   session: TrainerSession;
   heartRateBpm: number | null;
@@ -18,35 +27,21 @@ export function RideScreen(props: {
   onCancel: () => void;
   log: (message: string) => void;
 }) {
-  const { route, session } = props;
+  const { setup, session } = props;
+  const { route } = setup;
   const ride = useRideSession({
-    route,
+    setup,
     settings: props.settings,
     trainer: session.trainer,
     heartRateBpm: props.heartRateBpm,
     onFinished: props.onFinished,
     log: props.log,
   });
-  const { state } = ride;
+  const { state, workout } = ride;
   const [confirmFinish, setConfirmFinish] = useState(false);
 
-  // Keyboard: space pauses and resumes, L marks a lap.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLInputElement || event.repeat) return;
-      if (event.code === 'Space') {
-        event.preventDefault();
-        if (state.status === 'ready') ride.start();
-        else ride.togglePause();
-      } else if (event.code === 'KeyL') {
-        ride.lap();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [ride, state.status]);
+  useRideKeys(ride);
 
-  const remainingM = Math.max(0, route.lengthM - state.distanceM);
   const statusText =
     state.status === 'ready'
       ? 'Ready'
@@ -57,11 +52,12 @@ export function RideScreen(props: {
         : state.status === 'finished'
           ? 'Finished'
           : 'Riding';
+  const loops = setup.workout !== null || route === null;
 
   return (
     <main className="ride">
       <header className="ride-header">
-        <h1>{route.name}</h1>
+        <h1>{ride.name}</h1>
         <p className="ride-status" data-testid="ride-status">
           {statusText}
         </p>
@@ -82,27 +78,51 @@ export function RideScreen(props: {
         </p>
       )}
 
+      {workout && setup.workout && (
+        <WorkoutPanel
+          workout={setup.workout}
+          session={workout}
+          powerW={session.measurement?.powerW ?? null}
+          cadenceRpm={state.cadenceRpm}
+          ftpW={props.settings.ftpW}
+        />
+      )}
+
       <dl className="readings hud">
         <Reading label="Power" unit="W" testId="hud-power" value={session.measurement?.powerW} />
         <Reading label="Speed" unit="km/h" testId="hud-speed" value={kmh(state.speedMps)} />
         <Reading label="Gradient" unit="%" testId="hud-grade" value={percent(state.grade)} />
-        <Reading
-          label="Trainer gradient"
-          unit="%"
-          testId="hud-felt-grade"
-          value={ride.feltGrade === null ? null : percent(ride.feltGrade)}
-        />
-        <Reading label="Cadence" unit="rpm" value={state.cadenceRpm} />
+        {ride.ergTargetW !== null ? (
+          <Reading label="Trainer holds" unit="W" testId="hud-erg" value={ride.ergTargetW} />
+        ) : (
+          <Reading
+            label="Trainer gradient"
+            unit="%"
+            testId="hud-felt-grade"
+            value={ride.feltGrade === null ? null : percent(ride.feltGrade)}
+          />
+        )}
+        <Reading label="Cadence" unit="rpm" testId="hud-cadence" value={state.cadenceRpm} />
         <Reading label="Heart rate" unit="bpm" value={state.heartRateBpm} />
         <Reading label="Distance" unit="km" testId="hud-distance" value={km(state.distanceM, 2)} />
-        <Reading label="To go" unit="km" value={km(remainingM, 2)} />
+        {!loops && route && (
+          <Reading
+            label="To go"
+            unit="km"
+            value={km(Math.max(0, route.lengthM - state.distanceM), 2)}
+          />
+        )}
+        {loops && route && <Reading label="Laps of the route" unit="" value={state.courseLaps} />}
         <Reading label="Time" unit="" testId="hud-time" value={clock(state.movingS)} />
         <Reading label="Climbed" unit="m" value={Math.round(state.ascentM)} />
       </dl>
 
-      <ElevationProfile profile={route.profile} distanceM={state.distanceM} />
-
-      <RouteMap track={route.track} distanceM={state.distanceM} />
+      {route && (
+        <>
+          <ElevationProfile profile={route.profile} distanceM={state.positionM} />
+          <RouteMap track={route.track} distanceM={state.positionM} />
+        </>
+      )}
 
       <div className="ride-controls">
         {state.status === 'ready' ? (
@@ -142,10 +162,157 @@ export function RideScreen(props: {
             )}
           </>
         )}
-        <p className="meta">Space: start, pause, resume · L: lap</p>
+        <p className="meta">
+          Space: start, pause, resume · L: lap
+          {workout && ' · N: next part · T: +30 s · E: ERG on/off · + / −: harder or easier'}
+        </p>
       </div>
 
-      <p className="attribution">{route.attribution.join(' · ')}</p>
+      {route && <p className="attribution">{route.attribution.join(' · ')}</p>}
     </main>
+  );
+}
+
+function useRideKeys(ride: RideSession) {
+  const { state, workout } = ride;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.target instanceof HTMLInputElement || event.repeat) return;
+      if (event.code === 'Space') {
+        event.preventDefault();
+        if (state.status === 'ready') ride.start();
+        else ride.togglePause();
+      } else if (event.code === 'KeyL') {
+        ride.lap();
+      } else if (workout && state.status !== 'finished') {
+        if (event.code === 'KeyN') workout.skip();
+        else if (event.code === 'KeyT') workout.extend(EXTEND_S);
+        else if (event.code === 'KeyE') workout.toggleErg();
+        else if (event.key === '+' || event.key === '=') workout.adjustBias(BIAS_STEP);
+        else if (event.key === '-') workout.adjustBias(-BIAS_STEP);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [ride, state.status, workout]);
+}
+
+/** What the current part of the workout is called. */
+export function segmentLabel(workout: Workout, segment: WorkoutSegment): string {
+  const step = workout.steps[segment.stepIndex];
+  const of = step?.type === 'intervals' ? ` ${segment.repetition} of ${step.repeat}` : '';
+  switch (segment.kind) {
+    case 'warmup':
+      return 'Warm-up';
+    case 'cooldown':
+      return 'Cool-down';
+    case 'on':
+      return `Interval${of}`;
+    case 'off':
+      return `Recovery${of}`;
+    case 'free':
+      return 'Free ride';
+    case 'maxEffort':
+      return 'All-out effort';
+    case 'ramp':
+      return 'Ramp';
+    case 'steady':
+      return 'Steady';
+  }
+}
+
+function WorkoutPanel(props: {
+  workout: Workout;
+  session: WorkoutSession;
+  powerW: number | null;
+  cadenceRpm: number | null;
+  ftpW: number;
+}) {
+  const { workout, session } = props;
+  const { state } = session;
+  const segment = state.segment;
+  const target = state.targetW;
+  const off = target !== null && props.powerW !== null ? Math.round(props.powerW - target) : null;
+
+  return (
+    <section className="workout-panel" aria-label="Workout">
+      {state.cue && (
+        <p className="cue" role="status" data-testid="workout-cue">
+          {state.cue}
+        </p>
+      )}
+      <div className="workout-now">
+        <div>
+          <p className="workout-part" data-testid="workout-part">
+            {segment ? segmentLabel(workout, segment) : 'Workout complete. Keep riding, or finish.'}
+          </p>
+          <dl className="readings">
+            <Reading
+              label="Target"
+              unit={target === null ? '' : 'W'}
+              testId="workout-target"
+              value={segment ? (target ?? 'Free') : null}
+            />
+            <Reading
+              label="Remaining in part"
+              unit=""
+              testId="workout-remaining"
+              value={segment ? clock(Math.ceil(state.segmentRemainingS)) : null}
+            />
+            <Reading
+              label="Next"
+              unit={state.nextTargetW === null ? '' : 'W'}
+              value={state.next ? (state.nextTargetW ?? 'Free') : null}
+            />
+            {state.cadenceRpm !== null && (
+              <Reading label="Cadence target" unit="rpm" value={state.cadenceRpm} />
+            )}
+          </dl>
+          {off !== null && Math.abs(off) >= 10 && (
+            <p className="meta" data-testid="workout-off-target">
+              {off > 0 ? `${off} W above target` : `${-off} W below target`}
+            </p>
+          )}
+        </div>
+        <div className="workout-actions">
+          <button type="button" onClick={session.skip} disabled={!segment}>
+            Next part
+          </button>
+          <button type="button" onClick={() => session.extend(EXTEND_S)} disabled={!segment}>
+            +30 s
+          </button>
+          <span className="bias" aria-label="Intensity">
+            <button
+              type="button"
+              onClick={() => session.adjustBias(-BIAS_STEP)}
+              aria-label="Easier"
+            >
+              −
+            </button>
+            <output data-testid="workout-bias">{Math.round(state.bias * 100)} %</output>
+            <button type="button" onClick={() => session.adjustBias(BIAS_STEP)} aria-label="Harder">
+              +
+            </button>
+          </span>
+          <button
+            type="button"
+            aria-pressed={session.erg}
+            onClick={session.toggleErg}
+            disabled={!session.ergAvailable}
+            title={session.ergAvailable ? undefined : 'This trainer cannot hold a target power'}
+          >
+            ERG {session.erg ? 'on' : 'off'}
+          </button>
+        </div>
+      </div>
+      <WorkoutGraph
+        segments={session.timeline}
+        powerUnit={workout.powerUnit}
+        ftpW={props.ftpW}
+        elapsedS={state.elapsedS}
+        actualW={session.actualW}
+        label={`${workout.name}: ${clock(state.elapsedS)} of ${clock(state.totalS)}`}
+      />
+    </section>
   );
 }

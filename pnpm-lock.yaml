@@ -275,6 +275,10 @@ importers:
   packages/core: {}
 
   packages/formats:
+    dependencies:
+      '@ohc/core':
+        specifier: workspace:*
+        version: link:../core
     devDependencies:
       fit-file-parser:
         specifier: ^6.2.10

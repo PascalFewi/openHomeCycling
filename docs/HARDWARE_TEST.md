@@ -44,6 +44,21 @@ After the checklist, ride a bundled route end to end. This is the milestone 3 ac
 
 Report the platform you uploaded to and anything that looked wrong.
 
+## Workout test
+
+This is the milestone 4 acceptance test: a workout from another platform, ridden in ERG mode.
+
+1. Export a workout from Zwift (or download a `.zwo` file from a workout site) and import it on the home screen with **Import ZWO…**. Note any lines under "Some parts were not understood".
+2. Set **Your FTP**, choose the imported workout and **Flat road**, and click **Ride**.
+3. Click **Start**. **Trainer holds** shows the target in watts, and your power settles on it within about 10 seconds whatever your cadence.
+4. Press **N** to skip to the next part. The new target is in effect within a few seconds.
+5. Press **+** three times. The target rises by 3 %.
+6. Press **E**. The button reads **ERG off**, **Trainer gradient** returns, and power follows your effort again. Press **E** again to go back to ERG.
+7. If the workout has a free-ride part, check that the trainer leaves ERG for it and returns afterwards.
+8. Finish, download the FIT file and upload it. Check that the power trace shows the intervals.
+
+Report the source of the workout file, the import warnings, and how quickly the trainer reached each new target.
+
 ## What to report
 
 - Trainer make, model and firmware version.
@@ -55,4 +70,5 @@ Report the platform you uploaded to and anything that looked wrong.
 
 - The Bluetooth trainer protocol carries no rider weight. The trainer applies the gradient with its own assumed weight, so the same gradient can feel different between trainer models.
 - After reloading the page you must click **Connect trainer** again. Browsers do not allow a page to reconnect on its own.
+- In ERG mode, a trainer cannot go below its own minimum resistance. At low cadence and a low target, power can sit above the target; that is the trainer, not the app.
 - Trainers that only speak a vendor protocol (older Wahoo units, some older Tacx units) are not supported yet. If your trainer does not appear in the device chooser, that is the likely reason; please report it.

@@ -1,7 +1,14 @@
 import { describe, expect, test } from 'vitest';
 import { createCourse } from './course.ts';
 import { DEFAULT_BIKE } from './physics.ts';
-import { Ride, type RideOptions, summarizeRide } from './ride.ts';
+import {
+  bestAveragePowerW,
+  Ride,
+  type RideOptions,
+  type RideSample,
+  rampTestFtpW,
+  summarizeRide,
+} from './ride.ts';
 
 const rider = { riderMassKg: 75, ...DEFAULT_BIKE };
 
@@ -339,5 +346,85 @@ describe('summarizeRide', () => {
       maxPowerW: 0,
       workKJ: 0,
     });
+  });
+});
+
+describe('looping', () => {
+  test('continues from the start of the course instead of finishing', () => {
+    const ride = newRide({ course: hill, loop: true });
+    ride.setInput({ powerW: 300 });
+    ride.start();
+    run(ride, 900);
+    const state = ride.state;
+    expect(state.status).toBe('riding');
+    expect(state.distanceM).toBeGreaterThan(hill.lengthM * 2);
+    expect(state.courseLaps).toBe(Math.floor(state.distanceM / hill.lengthM));
+    expect(state.positionM).toBeCloseTo(state.distanceM % hill.lengthM, 6);
+  });
+
+  test('counts the climb once per lap', () => {
+    const ride = newRide({ course: hill, loop: true });
+    ride.setInput({ powerW: 300 });
+    ride.start();
+    run(ride, 900);
+    const { courseLaps, positionM, ascentM } = ride.state;
+    // 60 m per full lap, plus the part of the current lap.
+    const partial = Math.min(60, Math.max(0, positionM - 1000) * 0.06);
+    expect(ascentM).toBeCloseTo(courseLaps * 60 + partial, 3);
+  });
+
+  test('records the position along the course in each sample', () => {
+    const ride = newRide({ course: hill, loop: true });
+    ride.setInput({ powerW: 300 });
+    ride.start();
+    run(ride, 900);
+    const last = ride.recording.samples.at(-1)!;
+    expect(last.positionM).toBeCloseTo(last.distanceM % hill.lengthM, 6);
+    expect(last.positionM).toBeLessThan(hill.lengthM);
+  });
+
+  test('without looping, position equals distance', () => {
+    const ride = newRide({ course: hill });
+    ride.setInput({ powerW: 300 });
+    ride.start();
+    run(ride, 60);
+    expect(ride.state.positionM).toBe(ride.state.distanceM);
+    expect(ride.state.courseLaps).toBe(0);
+  });
+});
+
+describe('best average power and the ramp test', () => {
+  const samples = (powers: number[]): RideSample[] =>
+    powers.map((powerW, i) => ({
+      elapsedS: i + 1,
+      distanceM: 0,
+      positionM: 0,
+      speedMps: 0,
+      elevationM: 0,
+      grade: 0,
+      powerW,
+      cadenceRpm: null,
+      heartRateBpm: null,
+    }));
+
+  test('finds the best window', () => {
+    const powers = [...Array(30).fill(100), ...Array(60).fill(300), ...Array(30).fill(100)];
+    expect(bestAveragePowerW(samples(powers), 60)).toBe(300);
+    expect(bestAveragePowerW(samples(powers), 120)).toBe(200);
+  });
+
+  test('is null when the ride is shorter than the window', () => {
+    expect(bestAveragePowerW(samples([200, 200]), 60)).toBeNull();
+    expect(rampTestFtpW(samples([200, 200]))).toBeNull();
+  });
+
+  test('a ramp test takes 75 % of the best minute', () => {
+    // One-minute steps of 20 W from 100 W; the rider fails during the 300 W step.
+    const powers: number[] = [];
+    for (let w = 100; w <= 280; w += 20) powers.push(...Array(60).fill(w));
+    powers.push(...Array(20).fill(300));
+    // Best minute: 40 s at 280 W and 20 s at 300 W.
+    const best = (40 * 280 + 20 * 300) / 60;
+    expect(rampTestFtpW(samples(powers))).toBe(Math.round(best * 0.75));
   });
 });

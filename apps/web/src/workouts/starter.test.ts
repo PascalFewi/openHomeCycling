@@ -1,0 +1,26 @@
+import { validateWorkout, workoutDurationS } from '@ohc/core';
+import { parseZwo, writeZwo } from '@ohc/formats';
+import { describe, expect, test } from 'vitest';
+import { STARTER_WORKOUTS } from './starter.ts';
+
+describe.each(STARTER_WORKOUTS.map((w) => [w.name, w] as const))('%s', (_, workout) => {
+  test('is a valid workout', () => {
+    expect(validateWorkout(workout)).toEqual(workout);
+  });
+
+  test('survives a ZWO round trip, apart from the test marker', () => {
+    const plain = { ...workout };
+    delete plain.test;
+    expect(parseZwo(writeZwo(workout), { id: workout.id }).workout).toEqual(plain);
+  });
+
+  test('lasts between 10 minutes and 2 hours', () => {
+    expect(workoutDurationS(workout)).toBeGreaterThanOrEqual(600);
+    expect(workoutDurationS(workout)).toBeLessThanOrEqual(7200);
+  });
+});
+
+test('ids are unique', () => {
+  const ids = STARTER_WORKOUTS.map((w) => w.id);
+  expect(new Set(ids).size).toBe(ids.length);
+});

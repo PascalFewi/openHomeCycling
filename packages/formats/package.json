@@ -10,6 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests"
   },
+  "dependencies": {
+    "@ohc/core": "workspace:*"
+  },
   "devDependencies": {
     "fit-file-parser": "^6.2.10"
   }

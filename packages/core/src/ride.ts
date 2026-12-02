@@ -26,6 +26,13 @@ export interface RideState {
   movingS: number;
   distanceM: number;
   speedMps: number;
+  /**
+   * Position along the course. Equal to `distanceM` unless the ride loops, in which case it
+   * starts again from zero at the end of each lap.
+   */
+  positionM: number;
+  /** Completed laps of the course. Always 0 unless the ride loops. */
+  courseLaps: number;
   elevationM: number;
   /** Current grade as a fraction. This is the value to send to the trainer. */
   grade: number;
@@ -42,6 +49,8 @@ export interface RideState {
 export interface RideSample {
   elapsedS: number;
   distanceM: number;
+  /** Position along the course; see `RideState.positionM`. */
+  positionM: number;
   speedMps: number;
   elevationM: number;
   grade: number;
@@ -75,6 +84,11 @@ export interface RideOptions {
    * suspended browser tab does not replay minutes of riding with stale input. Default 5.
    */
   maxCatchUpS?: number;
+  /**
+   * At the end of the course, start again from the beginning instead of finishing. Used for
+   * workouts, which run on time rather than distance. Default false.
+   */
+  loop?: boolean;
 }
 
 /**
@@ -91,6 +105,7 @@ export class Ride {
   readonly #params: PhysicsParams;
   readonly #autoPause: boolean;
   readonly #maxCatchUpS: number;
+  readonly #loop: boolean;
   readonly #dt: number;
 
   #status: RideStatus = 'ready';
@@ -120,6 +135,13 @@ export class Ride {
     this.#params = createPhysicsParams(options.rider, options.environment);
     this.#autoPause = options.autoPause ?? true;
     this.#maxCatchUpS = options.maxCatchUpS ?? 5;
+    this.#loop = options.loop ?? false;
+  }
+
+  /** Position along the course for a distance ridden. */
+  #positionAt(distanceM: number): number {
+    if (!this.#loop) return distanceM;
+    return distanceM % this.course.lengthM;
   }
 
   get state(): RideState {
@@ -130,8 +152,10 @@ export class Ride {
       movingS: this.#movingTicks / this.tickHz,
       distanceM: this.#distanceM,
       speedMps: this.#speedMps,
-      elevationM: elevationAt(this.course, this.#distanceM),
-      grade: gradeAt(this.course, this.#distanceM),
+      positionM: this.#positionAt(this.#distanceM),
+      courseLaps: this.#loop ? Math.floor(this.#distanceM / this.course.lengthM) : 0,
+      elevationM: elevationAt(this.course, this.#positionAt(this.#distanceM)),
+      grade: gradeAt(this.course, this.#positionAt(this.#distanceM)),
       ascentM: this.#ascentM,
       workJ: this.#workJ,
       powerW: this.#input.powerW,
@@ -211,10 +235,17 @@ export class Ride {
     }
 
     const previousDistance = this.#distanceM;
-    const grade = gradeAt(this.course, previousDistance);
+    const from = this.#positionAt(previousDistance);
+    const grade = gradeAt(this.course, from);
     this.#speedMps = stepSpeed(this.#params, this.#speedMps, this.#input.powerW, grade, this.#dt);
-    this.#distanceM = Math.min(this.course.lengthM, previousDistance + this.#speedMps * this.#dt);
-    this.#ascentM += ascentBetween(this.course, previousDistance, this.#distanceM);
+    const step = this.#speedMps * this.#dt;
+    if (this.#loop) {
+      this.#distanceM = previousDistance + step;
+      this.#ascentM += this.#ascentAlongLoop(from, step);
+    } else {
+      this.#distanceM = Math.min(this.course.lengthM, previousDistance + step);
+      this.#ascentM += ascentBetween(this.course, previousDistance, this.#distanceM);
+    }
     this.#workJ += this.#input.powerW * this.#dt;
     this.#movingTicks++;
 
@@ -222,11 +253,25 @@ export class Ride {
     this.#sampleTicks++;
     if (this.#sampleTicks === this.tickHz) this.#flushSample();
 
-    if (this.#distanceM >= this.course.lengthM) {
+    if (!this.#loop && this.#distanceM >= this.course.lengthM) {
       this.finish();
     } else if (this.#autoPause && this.#input.powerW === 0 && this.#speedMps === 0) {
       this.#enterPause('auto');
     }
+  }
+
+  /** Climbing over `lengthM` metres from `fromM`, wrapping at the end of the course. */
+  #ascentAlongLoop(fromM: number, lengthM: number): number {
+    const courseM = this.course.lengthM;
+    const endM = fromM + lengthM;
+    if (endM <= courseM) return ascentBetween(this.course, fromM, endM);
+    // Wrapped at least once: the rest of this lap, any full laps, then the start of the next.
+    const fullLaps = Math.floor(endM / courseM) - 1;
+    return (
+      ascentBetween(this.course, fromM, courseM) +
+      fullLaps * ascentBetween(this.course, 0, courseM) +
+      ascentBetween(this.course, 0, endM % courseM)
+    );
   }
 
   #enterPause(reason: 'user' | 'auto'): void {
@@ -256,9 +301,10 @@ export class Ride {
     this.#samples.push({
       elapsedS: this.#ticks / this.tickHz,
       distanceM: this.#distanceM,
+      positionM: this.#positionAt(this.#distanceM),
       speedMps: this.#speedMps,
-      elevationM: elevationAt(this.course, this.#distanceM),
-      grade: gradeAt(this.course, this.#distanceM),
+      elevationM: elevationAt(this.course, this.#positionAt(this.#distanceM)),
+      grade: gradeAt(this.course, this.#positionAt(this.#distanceM)),
       powerW: this.#samplePowerSum / this.#sampleTicks,
       cadenceRpm: this.#input.cadenceRpm,
       heartRateBpm: this.#input.heartRateBpm,
@@ -277,6 +323,33 @@ export interface RideSummary {
   avgPowerW: number;
   maxPowerW: number;
   workKJ: number;
+}
+
+/**
+ * Highest mean power over `windowS` consecutive one-second samples, or null if the ride is
+ * shorter than that. Samples cut short by a pause count as a full second, which is close enough
+ * for windows of a minute or more.
+ */
+export function bestAveragePowerW(samples: readonly RideSample[], windowS: number): number | null {
+  const window = Math.round(windowS);
+  if (window < 1 || samples.length < window) return null;
+  let sum = 0;
+  let best = 0;
+  for (let i = 0; i < samples.length; i++) {
+    sum += samples[i]!.powerW;
+    if (i >= window) sum -= samples[i - window]!.powerW;
+    if (i >= window - 1) best = Math.max(best, sum / window);
+  }
+  return best;
+}
+
+/** Share of the best one-minute power that a ramp test takes as FTP, as Zwift and others do. */
+export const RAMP_TEST_FTP_FACTOR = 0.75;
+
+/** FTP estimate from a ramp test: 75 % of the best one-minute power, in whole watts. */
+export function rampTestFtpW(samples: readonly RideSample[]): number | null {
+  const best = bestAveragePowerW(samples, 60);
+  return best === null ? null : Math.round(best * RAMP_TEST_FTP_FACTOR);
 }
 
 export function summarizeRide(ride: Ride): RideSummary {

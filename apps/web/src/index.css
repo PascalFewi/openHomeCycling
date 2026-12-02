@@ -365,3 +365,253 @@ main.ride {
   max-height: 14rem;
   overflow-y: auto;
 }
+
+/* Workouts */
+
+.workout-graph {
+  margin: 0.5rem 0 1rem;
+}
+
+.workout-graph svg {
+  width: 100%;
+  height: 10rem;
+  display: block;
+  border-bottom: 1px solid var(--border);
+}
+
+.workout-graph.small svg {
+  height: 5rem;
+}
+
+.workout-graph figcaption {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* Zone colours, the familiar grey-blue-green-yellow-orange-red sequence. */
+.zone-1 {
+  fill: #8c96a0;
+}
+.zone-2 {
+  fill: #3b82c4;
+}
+.zone-3 {
+  fill: #2e9e5b;
+}
+.zone-4 {
+  fill: #e2b100;
+}
+.zone-5 {
+  fill: #e8772e;
+}
+.zone-6 {
+  fill: #d0312d;
+}
+
+.zone-free-bg {
+  fill: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.zone-free-line {
+  stroke: color-mix(in srgb, currentColor 35%, transparent);
+  stroke-width: 3;
+}
+
+.workout-graph .dimmed {
+  opacity: 0.35;
+}
+
+.ftp-line {
+  stroke: currentColor;
+  stroke-dasharray: 4 4;
+  stroke-width: 1;
+  opacity: 0.5;
+}
+
+.actual-power {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.workout-position {
+  stroke: #c8102e;
+  stroke-width: 2;
+}
+
+.workout-detail {
+  border: 1px solid var(--border);
+  padding: 0.5rem 0.8rem 0.8rem;
+  margin-bottom: 0.75rem;
+}
+
+.workout-panel {
+  border: 1px solid var(--border);
+  padding: 0.75rem 1rem 0;
+  margin: 1rem 0;
+}
+
+.workout-now {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.workout-now > div:first-child {
+  flex: 1 1 28rem;
+}
+
+.workout-part {
+  font-weight: 600;
+  font-size: 1.2rem;
+  margin: 0 0 0.5rem;
+}
+
+.workout-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.bias {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.cue {
+  font-size: 1.3rem;
+  font-weight: 600;
+  border-left: 4px solid #c8102e;
+  padding: 0.3rem 0.8rem;
+  margin: 0 0 0.75rem;
+}
+
+/* Builder */
+
+main.builder {
+  max-width: 60rem;
+}
+
+.builder input:not([type]),
+.builder textarea,
+.builder select,
+.builder .duration {
+  font: inherit;
+}
+
+fieldset.inline {
+  display: flex;
+  gap: 1.5rem;
+}
+
+fieldset.inline label,
+label.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.steps {
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.step {
+  border: 1px solid var(--border);
+  padding: 0.6rem 0.8rem;
+}
+
+.step.selected {
+  border-color: currentColor;
+}
+
+.step-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.step-tools {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.step-tools button {
+  padding: 0.15rem 0.5rem;
+}
+
+.step-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.6rem 1rem;
+}
+
+.step-fields label {
+  display: grid;
+  gap: 0.2rem;
+  font-size: 0.9rem;
+}
+
+.step-fields .duration {
+  width: 6rem;
+}
+
+.cues {
+  margin-top: 0.5rem;
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.cue-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.cue-row label {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.cue-row .duration {
+  width: 5rem;
+}
+
+.cue-text {
+  flex: 1;
+}
+
+.cue-text input {
+  width: 100%;
+  font: inherit;
+}
+
+/* History */
+
+.history {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.history li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.5rem;
+}

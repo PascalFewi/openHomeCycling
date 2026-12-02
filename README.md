@@ -4,7 +4,7 @@ Open-source indoor cycling on real Swiss roads.
 
 Pair a smart trainer with your browser and ride any road in Switzerland on the official swisstopo map. The trainer gets harder when the road climbs. Build structured workouts, share them, and host the whole thing yourself.
 
-**Status: first rides (milestone 3).** Pick a bundled Swiss climb or import a GPX file, ride it on the swisstopo map with the trainer following the gradient, and download the ride as a FIT file. Everything is tested against a simulated trainer; **real trainers are not yet confirmed**. If you have one, the [hardware test checklist](docs/HARDWARE_TEST.md) takes ten minutes.
+**Status: structured workouts (milestone 4).** Pick a bundled Swiss climb or import a GPX file, ride it on the swisstopo map with the trainer following the gradient, and download the ride as a FIT file. Ride a structured workout in ERG mode on a route or a flat road, build your own, exchange them with Zwift as ZWO files, and find your FTP with a ramp test. Everything is tested against a simulated trainer; **real trainers are not yet confirmed**. If you have one, the [hardware test checklist](docs/HARDWARE_TEST.md) takes ten minutes.
 
 Try it at **https://pascalfewi.github.io/openHomeCycling/** in Chrome or Edge. See the roadmap for what is being built and in what order, and [CONTRIBUTING.md](CONTRIBUTING.md) to run it locally.
 
