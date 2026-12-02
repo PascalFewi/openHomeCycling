@@ -1,0 +1,17 @@
+{
+  "name": "Synthetic pass",
+  "rider": { "riderMassKg": 75 },
+  "course": [
+    [0, 450],
+    [2000, 450],
+    [6000, 730],
+    [9000, 550],
+    [10000, 550]
+  ],
+  "power": [
+    { "durationS": 300, "powerW": 180 },
+    { "durationS": 1200, "powerW": 240, "cadenceRpm": 80 },
+    { "durationS": 240, "powerW": 60 },
+    { "durationS": 600, "powerW": 200 }
+  ]
+}

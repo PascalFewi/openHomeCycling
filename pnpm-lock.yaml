@@ -259,6 +259,19 @@ importers:
 
   packages/trainer: {}
 
+  tools/ride-sim:
+    dependencies:
+      '@ohc/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@ohc/trainer':
+        specifier: workspace:*
+        version: link:../../packages/trainer
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+
 packages:
 
   '@babel/code-frame@7.29.7':

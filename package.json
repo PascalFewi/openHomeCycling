@@ -10,6 +10,7 @@
     "dev": "pnpm --filter @ohc/web dev",
     "dev:server": "pnpm --filter @ohc/server dev",
     "build": "pnpm --filter @ohc/web build",
+    "simulate": "node tools/ride-sim/src/main.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
