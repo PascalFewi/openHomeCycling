@@ -6,6 +6,8 @@
     Roboto,
     sans-serif;
   line-height: 1.5;
+  --border: color-mix(in srgb, currentColor 20%, transparent);
+  --muted: color-mix(in srgb, currentColor 65%, transparent);
 }
 
 body {
@@ -13,12 +15,124 @@ body {
 }
 
 main {
-  max-width: 40rem;
+  max-width: 44rem;
   margin: 0 auto;
-  padding: 3rem 1.5rem;
+  padding: 2rem 1.25rem 4rem;
 }
 
-.meta {
-  opacity: 0.6;
-  font-size: 0.875rem;
+header h1 {
+  margin-bottom: 0;
+}
+
+header p {
+  margin-top: 0;
+  color: var(--muted);
+}
+
+section {
+  border-top: 1px solid var(--border);
+  padding: 0.5rem 0 1rem;
+}
+
+h2 {
+  font-size: 1.1rem;
+}
+
+button {
+  font: inherit;
+  padding: 0.4rem 0.9rem;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.notice {
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  padding: 0.6rem 0.8rem;
+}
+
+.readings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.readings dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.readings dd {
+  margin: 0;
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.readings small {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+fieldset {
+  border: 1px solid var(--border);
+  display: grid;
+  gap: 0.75rem;
+}
+
+fieldset label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+output {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.sensor {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.badge {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.05rem 0.55rem;
+  font-size: 0.8rem;
+}
+
+.badge-connected {
+  border-color: #2e8540;
+}
+
+.badge-reconnecting,
+.badge-connecting {
+  border-color: #b8860b;
+}
+
+pre,
+.log {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  overflow-x: auto;
+}
+
+.log {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: 14rem;
+  overflow-y: auto;
 }
