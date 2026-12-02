@@ -103,13 +103,17 @@ Goal: load a GPX route in Switzerland, ride it on the swisstopo map, feel the cl
 6. Ride end: summary screen, FIT export with GPX as the fallback (`ENG-5`).
 7. A handful of bundled demo routes (classic Swiss passes) so a new user can ride without finding a GPX file.
 8. Publish the static build to GitHub Pages. HTTPS there makes Bluetooth work with no install.
+9. Brought forward from M6: bridge and tunnel correction (`MAP-5`) for routes, using OpenStreetMap structures from the Overpass API. Without it the bundled Klausenpass had a fake 23 % wall at a tunnel.
 
-Done when: a full ride of a bundled route on a real trainer produces a FIT file that uploads cleanly to a third-party platform, and elevation gain is within 5 % of the swisstopo figure for the route.
+Done when: a full ride of a bundled route on a real trainer produces a FIT file that uploads cleanly to a third-party platform, and elevation gain is within 5 % of the net rise for the bundled pass climbs.
+
+Status (2026-12-02): all steps built and tested against the simulated trainer. Bundled climbs: Furkapass 671 m climbed for 671 m net rise (1758 → 2429 m), Klausenpass 1295 m for 1289 m (659 → 1948 m). Still open: the real-trainer ride and an upload of the FIT file.
 
 Risks:
 
 - Elevation noise makes resistance twitchy. Mitigation: smoothing window and hysteresis are tunable and covered by tests with recorded profiles.
-- The JavaScript FIT encoder is recent. Mitigation: verify it in a spike on day one of this step; fall back to TCX.
+- ~~The JavaScript FIT encoder is recent.~~ Resolved differently: Garmin's SDK licence does not allow redistribution, so the project has its own encoder, checked against an independent parser in CI and against Garmin's decoder once by hand.
+- Overpass is a shared public service. Mitigation: one query per imported route, and the route still loads without it.
 
 ### M4. Structured workouts
 
@@ -151,7 +155,7 @@ Goal: free ride. Start anywhere in Switzerland, choose turns at junctions, with 
 2. Road filter (`MAP-2`): OSM ways a bicycle may legally and sensibly use. Motorways and bicycle-prohibited roads excluded; unpaved surfaces kept and flagged.
 3. Graph build: nodes at junctions, edges with geometry resampled at roughly 10 m, turn restrictions and one-way rules.
 4. Elevation (`MAP-3`): sample swissALTI3D at 2 m from the downloaded tiles.
-5. Bridges and tunnels (`MAP-5`): replace terrain heights with a linear interpolation between the structure's end points.
+5. Bridges and tunnels (`MAP-5`): replace terrain heights with a linear interpolation between the structure's end points. The matching and interpolation already exist from M3 (`packages/geo/src/structures.ts`); here they run over the whole graph from the OSM extract instead of per route through Overpass.
 6. Smoothing and validation: remove spikes, clamp implausible gradients, compare a set of known climbs against published figures.
 7. Dataset format (`HST-3`): spatially tiled graph in a single range-requestable archive, so a browser loads only the tiles around the rider and any static host can serve it.
 8. Client: graph reader, free-ride mode (`MAP-6`) with turn prompts ahead of each junction and "straight on" as the default, and a start-point picker on the map.

@@ -1,0 +1,277 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { prepareRoute } from '@ohc/geo';
+import { BluetoothNotice, SensorRow, TrainerPanel } from '../components/devices.tsx';
+import type { SensorSession } from '../devices/useSensor.ts';
+import type { TrainerSession } from '../devices/useTrainer.ts';
+import { km } from '../format.ts';
+import {
+  type ImportProgress,
+  importGpx,
+  loadDemoIndex,
+  type RouteSummary,
+} from '../routes/catalog.ts';
+import type { Settings } from '../settings.ts';
+import { routeStore } from '../storage/db.ts';
+
+export function HomeScreen(props: {
+  session: TrainerSession;
+  heartRate: SensorSession<number>;
+  settings: Settings;
+  updateSettings: (change: Partial<Settings>) => void;
+  onStart: (route: RouteSummary) => void;
+  starting: boolean;
+  startError: string | null;
+}) {
+  const { session, heartRate, settings, updateSettings } = props;
+  const [demos, setDemos] = useState<RouteSummary[]>([]);
+  const [imported, setImported] = useState<RouteSummary[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
+
+  const refreshImported = useCallback(async () => {
+    try {
+      const files = await routeStore.list();
+      setImported(
+        files.map((file) => {
+          const prepared = prepareRoute(file);
+          return {
+            id: file.id,
+            name: file.name,
+            description: file.description,
+            lengthM: prepared.lengthM,
+            ascentM: prepared.ascentM,
+            source: 'imported' as const,
+          };
+        }),
+      );
+    } catch {
+      // No browser storage: imported routes are simply not listed.
+    }
+  }, []);
+
+  useEffect(() => {
+    loadDemoIndex().then(setDemos, (error: unknown) =>
+      setListError(error instanceof Error ? error.message : String(error)),
+    );
+    void refreshImported();
+  }, [refreshImported]);
+
+  const routes = [...imported, ...demos];
+  const selected = routes.find((r) => r.id === selectedId) ?? null;
+
+  return (
+    <main>
+      <header>
+        <h1>openHomeCycling</h1>
+        <p>Indoor cycling on real Swiss roads.</p>
+      </header>
+
+      <BluetoothNotice />
+
+      <section aria-labelledby="trainer-heading">
+        <h2 id="trainer-heading">1. Trainer</h2>
+        <TrainerPanel session={session} />
+        <SensorRow
+          label="Heart-rate strap (optional)"
+          session={heartRate}
+          value={heartRate.reading === null ? null : `${heartRate.reading} bpm`}
+        />
+        <p className="meta">
+          <a href="#/diagnostics">Trainer diagnostics</a>
+        </p>
+      </section>
+
+      <section aria-labelledby="route-heading">
+        <h2 id="route-heading">2. Route</h2>
+        {listError && <p className="notice">{listError}</p>}
+        <ul className="route-list" aria-label="Routes">
+          {routes.map((route) => (
+            <li key={route.id}>
+              <label className={route.id === selectedId ? 'route selected' : 'route'}>
+                <input
+                  type="radio"
+                  name="route"
+                  value={route.id}
+                  checked={route.id === selectedId}
+                  onChange={() => setSelectedId(route.id)}
+                />
+                <span className="route-name">{route.name}</span>
+                <span className="route-stats">
+                  {km(route.lengthM)} km · {Math.round(route.ascentM)} m climbing
+                  {route.source === 'imported' && ' · imported'}
+                </span>
+                {route.description && (
+                  <span className="route-description">{route.description}</span>
+                )}
+              </label>
+              {route.source === 'imported' && (
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => {
+                    void routeStore.delete(route.id).then(refreshImported);
+                    if (selectedId === route.id) setSelectedId(null);
+                  }}
+                  aria-label={`Remove ${route.name}`}
+                >
+                  Remove
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <GpxImport
+          onImported={(id) => {
+            void refreshImported().then(() => setSelectedId(id));
+          }}
+        />
+      </section>
+
+      <section aria-labelledby="settings-heading">
+        <h2 id="settings-heading">3. Settings</h2>
+        <div className="settings">
+          <NumberField
+            label="Your weight"
+            unit="kg"
+            value={settings.riderMassKg}
+            min={30}
+            max={200}
+            onChange={(riderMassKg) => updateSettings({ riderMassKg })}
+          />
+          <NumberField
+            label="Bike weight"
+            unit="kg"
+            value={settings.bikeMassKg}
+            min={3}
+            max={30}
+            onChange={(bikeMassKg) => updateSettings({ bikeMassKg })}
+          />
+          <label>
+            Trainer difficulty: <output>{Math.round(settings.trainerDifficulty * 100)} %</output>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={Math.round(settings.trainerDifficulty * 100)}
+              onChange={(event) =>
+                updateSettings({ trainerDifficulty: event.target.valueAsNumber / 100 })
+              }
+              aria-label="Trainer difficulty in percent"
+            />
+            <small>
+              How much of the road's gradient you feel. At 50 %, a 10 % climb feels like 5 %. Your
+              speed always follows the real gradient.
+            </small>
+          </label>
+        </div>
+      </section>
+
+      <section aria-labelledby="start-heading">
+        <h2 id="start-heading" className="visually-hidden">
+          Start
+        </h2>
+        {!session.trainer && <p>Connect a trainer, or use the simulated one, to start.</p>}
+        {props.startError && <p className="notice">{props.startError}</p>}
+        <button
+          type="button"
+          className="primary"
+          disabled={!selected || !session.trainer || props.starting}
+          onClick={() => selected && props.onStart(selected)}
+        >
+          {props.starting
+            ? 'Loading route…'
+            : selected
+              ? `Ride ${selected.name}`
+              : 'Choose a route'}
+        </button>
+      </section>
+    </main>
+  );
+}
+
+function NumberField(props: {
+  label: string;
+  unit: string;
+  value: number;
+  min: number;
+  max: number;
+  onChange: (value: number) => void;
+}) {
+  const [text, setText] = useState(String(props.value));
+  return (
+    <label>
+      {props.label}
+      <span className="number-field">
+        <input
+          type="number"
+          inputMode="decimal"
+          min={props.min}
+          max={props.max}
+          step={0.5}
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+            const value = event.target.valueAsNumber;
+            if (Number.isFinite(value) && value >= props.min && value <= props.max)
+              props.onChange(value);
+          }}
+          onBlur={() => setText(String(props.value))}
+        />
+        <span>{props.unit}</span>
+      </span>
+    </label>
+  );
+}
+
+function GpxImport({ onImported }: { onImported: (id: string) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [progress, setProgress] = useState<ImportProgress | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const handle = async (file: File) => {
+    setMessage(null);
+    setProgress({ step: 'heights', done: 0 });
+    try {
+      const result = await importGpx(file, setProgress);
+      setMessage(result.warning ?? `Imported “${result.route.name}”.`);
+      onImported(result.route.id);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setProgress(null);
+      if (input.current) input.current.value = '';
+    }
+  };
+
+  return (
+    <div className="import">
+      <label className="button">
+        Import GPX…
+        <input
+          ref={input}
+          type="file"
+          accept=".gpx,application/gpx+xml"
+          className="visually-hidden"
+          disabled={progress !== null}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void handle(file);
+          }}
+        />
+      </label>
+      {progress && (
+        <span role="status">
+          {progress.step === 'heights'
+            ? `Fetching heights from swisstopo… ${Math.round(progress.done * 100)} %`
+            : 'Checking bridges and tunnels…'}
+        </span>
+      )}
+      {message && (
+        <span role="status" data-testid="import-message">
+          {message}
+        </span>
+      )}
+    </div>
+  );
+}

@@ -5,3 +5,4 @@
 export * from './course.ts';
 export * from './physics.ts';
 export * from './ride.ts';
+export * from './trainer-grade.ts';

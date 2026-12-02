@@ -32,6 +32,18 @@ Pedal steadily at a comfortable cadence in one gear throughout, unless a step sa
 | 15  | Optional: connect a heart-rate strap under **Other sensors**.                | Heart rate appears in **Live values**.                                                                                |
 | 16  | Optional: with a standalone power meter, connect it under **Other sensors**. | Power, and cadence if the meter reports it.                                                                           |
 
+## Ride test
+
+After the checklist, ride a bundled route end to end. This is the milestone 3 acceptance test.
+
+1. On the home screen, connect the trainer, choose **Furkapass from Gletsch**, leave trainer difficulty at 50 %, and click **Ride**.
+2. Click **Start** and ride for at least ten minutes. **Trainer gradient** should be about half of **Gradient**, and pedalling should get harder where the profile steepens.
+3. Press Space to pause, wait, press Space again. The clock and distance stop while paused.
+4. Click **Finish**, then **Yes, finish ride**, then **Download FIT**.
+5. Upload the file to Strava, intervals.icu, TrainingPeaks or Garmin Connect. Check that it is accepted and that distance, time, power and the elevation profile look right.
+
+Report the platform you uploaded to and anything that looked wrong.
+
 ## What to report
 
 - Trainer make, model and firmware version.

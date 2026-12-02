@@ -1,6 +1,3 @@
-/**
- * ZWO, GPX and FIT import and export.
- *
- * Placeholder: this package is filled in by a later milestone (see docs/ROADMAP.md).
- */
-export const packageName = '@ohc/formats';
+/** File formats: GPX in and out, FIT out. No DOM. */
+export * from './fit.ts';
+export * from './gpx.ts';

@@ -4,7 +4,9 @@ Open-source indoor cycling on real Swiss roads.
 
 Pair a smart trainer with your browser and ride any road in Switzerland on the official swisstopo map. The trainer gets harder when the road climbs. Build structured workouts, share them, and host the whole thing yourself.
 
-**Status: trainer connection (milestone 2).** The app pairs with a Bluetooth smart trainer, shows live power and cadence, and controls resistance by gradient or target power. It has passed automated tests against a simulated trainer but **has not yet been confirmed on real hardware**; if you have a trainer, the [hardware test checklist](docs/HARDWARE_TEST.md) takes ten minutes. There is no map or ride screen yet. See the roadmap for what is being built and in what order, and [CONTRIBUTING.md](CONTRIBUTING.md) to run it locally.
+**Status: first rides (milestone 3).** Pick a bundled Swiss climb or import a GPX file, ride it on the swisstopo map with the trainer following the gradient, and download the ride as a FIT file. Everything is tested against a simulated trainer; **real trainers are not yet confirmed**. If you have one, the [hardware test checklist](docs/HARDWARE_TEST.md) takes ten minutes.
+
+Try it at **https://pascalfewi.github.io/openHomeCycling/** in Chrome or Edge. See the roadmap for what is being built and in what order, and [CONTRIBUTING.md](CONTRIBUTING.md) to run it locally.
 
 ## What it will do
 
@@ -23,9 +25,11 @@ Group rides and photorealistic road segments are planned after 1.0.
 
 ## Data sources
 
-- Roads: © OpenStreetMap contributors, ODbL.
 - Maps and elevation: © swisstopo.
-- Terrain tiles: © Mapterhorn.
+- Roads, bridges and tunnels: © OpenStreetMap contributors, ODbL. Demo routes are routed with [BRouter](https://brouter.de).
+- Terrain tiles (planned): © Mapterhorn.
+
+The app calls swisstopo's map and elevation services and the OpenStreetMap Overpass API directly from the browser.
 
 ## Licence
 

@@ -23,6 +23,8 @@ pnpm test:e2e
 
 To test with a real trainer, follow [docs/HARDWARE_TEST.md](docs/HARDWARE_TEST.md).
 
+The bundled demo routes in `apps/web/public/routes` are generated, not hand-written. To add or change one, edit `tools/demo-routes/src/routes.ts` and run `pnpm --filter @ohc/demo-routes start`. It calls BRouter, swisstopo and Overpass, so run it only when routes change, and check the printed climb and steepest gradient against published figures for the climb.
+
 On Windows, work inside WSL and keep the repository on the Linux filesystem.
 
 ## Before you open a pull request

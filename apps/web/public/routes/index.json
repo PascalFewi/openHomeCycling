@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "routes": [
+    {
+      "id": "furkapass-gletsch",
+      "name": "Furkapass from Gletsch",
+      "description": "A short, steady alpine climb past the Rhône Glacier to the 2429 m summit.",
+      "lengthM": 10392,
+      "ascentM": 671
+    },
+    {
+      "id": "klausenpass-linthal",
+      "name": "Klausenpass from Linthal",
+      "description": "A classic long climb from the Linth valley over the Urnerboden to the pass.",
+      "lengthM": 22158,
+      "ascentM": 1295
+    },
+    {
+      "id": "zurichsee-rapperswil-zurich",
+      "name": "Lake Zurich: Rapperswil to Zürich",
+      "description": "Mostly flat along the eastern shore through Meilen and Küsnacht, good for a steady endurance ride.",
+      "lengthM": 30236,
+      "ascentM": 114
+    }
+  ]
+}

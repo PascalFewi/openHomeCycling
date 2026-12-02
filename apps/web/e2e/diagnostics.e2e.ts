@@ -1,9 +1,16 @@
 import { expect, type Page, test } from '@playwright/test';
+import { isolateFromNetwork } from './fixtures.ts';
 
 const power = (page: Page) => async () => Number(await page.getByTestId('power').textContent());
 
+test.beforeEach(async ({ page }) => {
+  await isolateFromNetwork(page);
+});
+
 test('the simulated trainer shows power and responds to gradient and ERG', async ({ page }) => {
   await page.goto('/');
+  await page.getByRole('link', { name: 'Trainer diagnostics' }).click();
+  await expect(page.getByRole('heading', { name: 'Trainer diagnostics' })).toBeVisible();
   await expect(page.getByTestId('power')).toHaveText('–');
 
   await page.getByRole('button', { name: 'Use simulated trainer' }).click();
@@ -24,14 +31,19 @@ test('the simulated trainer shows power and responds to gradient and ERG', async
   await expect.poll(power(page), { timeout: 10_000 }).toBeGreaterThan(295);
   await expect.poll(power(page)).toBeLessThan(305);
 
-  await page.getByRole('button', { name: 'Disconnect' }).click();
+  // The connection is shared with the home screen.
+  await page.getByRole('link', { name: '← Back' }).click();
+  await expect(page.getByTestId('trainer-name')).toHaveText('Simulated trainer');
+  await page.getByRole('link', { name: 'Trainer diagnostics' }).click();
+
+  await page.getByRole('button', { name: 'Disconnect' }).first().click();
   await expect(page.getByTestId('power')).toHaveText('–');
   await expect(page.getByRole('button', { name: 'Use simulated trainer' })).toBeVisible();
   await expect(page.getByTestId('log')).toContainText('Disconnected');
 });
 
 test('controls are disabled until a trainer is connected', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/diagnostics');
   await expect(page.getByLabel('Gradient in percent')).toBeDisabled();
   await expect(page.getByLabel('Target power in watts')).toBeDisabled();
 });
