@@ -116,3 +116,26 @@ test('settings are kept between visits', async ({ page }) => {
   await expect(page.getByLabel('Your weight')).toHaveValue('68');
   await expect(page.getByText('Trainer difficulty: 80 %')).toBeVisible();
 });
+
+test('the 3D view is remembered, and the ride goes on when it cannot load', async ({ page }) => {
+  await isolateFromNetwork(page);
+  const open = async () => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Use simulated trainer' }).click();
+    await page.getByRole('radio', { name: /Furkapass/ }).check();
+    await page.getByRole('button', { name: /^Ride / }).click();
+  };
+  await open();
+  await expect(page.getByTestId('map')).toBeVisible();
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  await open();
+  await expect(page.getByTestId('view-3d')).toBeVisible();
+  await expect(page.getByText(/^The 3D view (could not be loaded|cannot be shown)/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect
+    .poll(async () => Number(await page.getByTestId('hud-distance').textContent()), {
+      timeout: 15_000,
+    })
+    .toBeGreaterThan(0);
+});

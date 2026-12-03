@@ -46,6 +46,13 @@ test('free ride from Linthal, choosing the way at a junction', async ({ page }) 
     });
   }).toPass({ timeout: 30_000 });
 
+  // The same ride in 3D, and back with the keyboard.
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  await expect(page.getByTestId('view-3d')).toBeVisible();
+  await expect(page.getByTestId('map')).toHaveCount(0);
+  await page.keyboard.press('v');
+  await expect(page.getByTestId('map')).toBeVisible();
+
   // Riding on: the road ahead keeps being planned, so the ride does not end by itself.
   const before = await number(page, 'hud-distance')();
   await expect.poll(number(page, 'hud-distance'), { timeout: 15_000 }).toBeGreaterThan(before);

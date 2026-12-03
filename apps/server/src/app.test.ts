@@ -41,7 +41,10 @@ describe('instance', () => {
   test('responses carry security headers and are not cached', async () => {
     const { app } = testApp();
     const response = await new Client(app).get('/api/v1/instance');
-    expect(response.headers.get('content-security-policy')).toContain("default-src 'self'");
+    const policy = response.headers.get('content-security-policy');
+    expect(policy).toContain("default-src 'self'");
+    // Terrain for the 3D view.
+    expect(policy).toMatch(/connect-src [^;]*https:\/\/tiles\.mapterhorn\.com/);
     expect(response.headers.get('x-content-type-options')).toBe('nosniff');
     expect(response.headers.get('cache-control')).toBe('no-store');
   });

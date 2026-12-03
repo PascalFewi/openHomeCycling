@@ -1,19 +1,17 @@
 import type { LatLon } from '@ohc/geo';
 import type { GeoJSONSource, Map as MapLibreMap, Marker } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
-import 'maplibre-gl/dist/maplibre-gl.css';
-// MapLibre 6 renders tiles in a separate worker file that it cannot find once bundled; hand it
-// the URL explicitly. The worker file is self-contained, so serving it as-is works.
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+import {
+  addLineLayers,
+  lineFeature,
+  loadMapLibre,
+  OSM_CREDIT,
+  SWISSTOPO_CREDIT,
+} from './maplibre.ts';
 
 /** swisstopo's light base map, as vector tiles. */
 export const SWISSTOPO_STYLE =
   'https://vectortiles.geo.admin.ch/styles/ch.swisstopo.lightbasemap.vt/style.json';
-
-const ATTRIBUTION = [
-  '<a href="https://www.swisstopo.admin.ch/" target="_blank" rel="noreferrer">© swisstopo</a>',
-  '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>',
-];
 
 /** How often the camera follows the rider. More often wastes battery for no visible gain. */
 const FOLLOW_INTERVAL_MS = 1000;
@@ -29,12 +27,6 @@ export interface MapMarker extends LatLon {
   kind: 'start' | 'end';
   label: string;
 }
-
-const emptyLine = (coords: readonly LatLon[]) => ({
-  type: 'Feature' as const,
-  properties: {},
-  geometry: { type: 'LineString' as const, coordinates: coords.map((p) => [p.lon, p.lat]) },
-});
 
 /**
  * The swisstopo map with a line (a route, or the road ahead), the rider, and markers. Created
@@ -70,16 +62,15 @@ export function SwissMap(props: {
     let created: MapLibreMap | null = null;
     void (async () => {
       try {
-        const maplibre = await import('maplibre-gl');
+        const maplibre = await loadMapLibre();
         if (cancelled || !container.current) return;
         maplibreModule.current = maplibre;
-        maplibre.setWorkerUrl(workerUrl);
         created = new maplibre.Map({
           container: container.current,
           style: SWISSTOPO_STYLE,
           center: [initial.current.lon, initial.current.lat],
           zoom: initialZoom.current,
-          attributionControl: { compact: false, customAttribution: ATTRIBUTION },
+          attributionControl: { compact: false, customAttribution: [SWISSTOPO_CREDIT, OSM_CREDIT] },
         });
         created.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-right');
         created.addControl(new maplibre.ScaleControl({ unit: 'metric' }), 'bottom-left');
@@ -94,21 +85,7 @@ export function SwissMap(props: {
         created.on('load', () => {
           if (!created) return;
           setProblem(null);
-          created.addSource('line', { type: 'geojson', data: emptyLine([]) });
-          created.addLayer({
-            id: 'line-casing',
-            type: 'line',
-            source: 'line',
-            layout: { 'line-join': 'round', 'line-cap': 'round' },
-            paint: { 'line-color': '#ffffff', 'line-width': 9 },
-          });
-          created.addLayer({
-            id: 'line',
-            type: 'line',
-            source: 'line',
-            layout: { 'line-join': 'round', 'line-cap': 'round' },
-            paint: { 'line-color': '#c8102e', 'line-width': 5 },
-          });
+          addLineLayers(created);
           setReady(true);
         });
         map.current = created;
@@ -129,7 +106,7 @@ export function SwissMap(props: {
   useEffect(() => {
     if (!ready) return;
     (map.current?.getSource('line') as GeoJSONSource | undefined)?.setData(
-      emptyLine(props.line ?? []),
+      lineFeature(props.line ?? []),
     );
   }, [ready, props.line]);
 

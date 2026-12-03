@@ -30,7 +30,7 @@ Group rides and photorealistic road segments are planned after 1.0.
 
 - Maps and elevation: © swisstopo.
 - Roads, bridges and tunnels: © OpenStreetMap contributors, ODbL. Demo routes are routed with [BRouter](https://brouter.de).
-- Terrain tiles (planned): © Mapterhorn.
+- Terrain in the 3D view: © Mapterhorn. Aerial images: © swisstopo (SWISSIMAGE).
 
 The app calls swisstopo's map and elevation services and the OpenStreetMap Overpass API directly from the browser. The road dataset for free riding is served next to the app.
 

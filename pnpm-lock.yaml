@@ -252,9 +252,6 @@ importers:
       '@ohc/trainer':
         specifier: workspace:*
         version: link:../../packages/trainer
-      add:
-        specifier: ^2.0.9
-        version: 2.0.9
       maplibre-gl:
         specifier: ^6.20.0
         version: 6.20.0(@types/react@19.3.3)(react@19.3.1)
@@ -786,9 +783,6 @@ packages:
     resolution: {integrity: sha512-oJlA3XiRm7Cyk6qFD2Jn8ak9B7jSy0qy00ADO3+8dpT0LSjFihQYv4C02LFCSYJV3Q37xYwwRy5m+IpIiUzqWw==}
     engines: {node: '>=0.4.0'}
     hasBin: true
-
-  add@2.0.9:
-    resolution: {integrity: sha512-a6+u7hP0xmII7EBQenAIb6oMp9/vcW6EmrsD0ngUbLnE69Xtwj4yCbmHLUi5LZ6ggJB+AufHTaDbW1XBiYJwFw==}
 
   ajv@6.15.0:
     resolution: {integrity: sha512-fgFx7Hfoq60ytK2c7DhnF8jIvzYgOMxfugjLOSMHjLIPgenqa7S7oaagATUq99mV6IYvN2tRmC0wnTYX6iPbMw==}
@@ -1933,8 +1927,6 @@ snapshots:
       acorn: 8.19.0
 
   acorn@8.19.0: {}
-
-  add@2.0.9: {}
 
   ajv@6.15.0:
     dependencies:

@@ -7,6 +7,8 @@ import type { Page } from '@playwright/test';
 export async function isolateFromNetwork(page: Page): Promise<{ profileRequests: () => number }> {
   let profileRequests = 0;
   await page.route('https://vectortiles.geo.admin.ch/**', (route) => route.abort());
+  await page.route('https://wmts.geo.admin.ch/**', (route) => route.abort());
+  await page.route('https://tiles.mapterhorn.com/**', (route) => route.abort());
   await page.route('https://api3.geo.admin.ch/rest/services/profile.json**', async (route) => {
     profileRequests++;
     const { coordinates } = route.request().postDataJSON() as { coordinates: [number, number][] };

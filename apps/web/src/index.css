@@ -342,6 +342,30 @@ main.ride {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
 }
 
+.map-3d {
+  /* The colour of the horizon: the sky is drawn only down to it, the terrain only so far out. */
+  background: #dbe9f4;
+  height: min(70vh, 44rem);
+}
+
+.rider-marker-3d {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.view-switch {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.view-switch button[aria-pressed='true'] {
+  font-weight: 700;
+  border-color: currentColor;
+}
+
 .ride-controls {
   display: flex;
   flex-wrap: wrap;

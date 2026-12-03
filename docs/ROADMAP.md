@@ -181,7 +181,7 @@ Risks:
 
 Goal: something a stranger can install and enjoy.
 
-1. Pseudo-3D ride view (`MAP-8`): pitched camera following the rider over 3D terrain with aerial imagery, as an alternative to the flat map.
+1. Pseudo-3D ride view (`MAP-8`): pitched camera following the rider over 3D terrain with aerial imagery, as an alternative to the flat map. Status: built. The camera aims at the road height from the app's own data, so it stays level on bridges; in a tunnel it follows on the mountain above. Known limits: buildings and trees are flat, and the drawn road dips into the gorge under a bridge, because the terrain has no bridges. Still to test on a mid-range laptop and a tablet (step 6).
 2. Translations: English, German, French, Italian (`UI-4`), and imperial units as a setting (moved here from M5, `ACC-2`).
 3. Installable PWA with offline support for the app shell and cached routes.
 4. Onboarding: profile, pairing, first ride in three screens.

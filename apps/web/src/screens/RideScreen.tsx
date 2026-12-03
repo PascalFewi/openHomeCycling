@@ -1,12 +1,15 @@
-import type { Workout, WorkoutSegment } from '@ohc/core';
-import { lv95ToWgs84, positionAt, type Track, type TurnOption } from '@ohc/geo';
+import { type Course, elevationAt, type Workout, type WorkoutSegment } from '@ohc/core';
+import { lv95ToWgs84, positionAt, type Track, type TurnOption, wgs84ToLv95 } from '@ohc/geo';
 import { useEffect, useMemo, useState } from 'react';
 import { ElevationProfile } from '../components/ElevationProfile.tsx';
 import { Reading } from '../components/devices.tsx';
 import { WorkoutGraph } from '../components/WorkoutGraph.tsx';
 import type { TrainerSession } from '../devices/useTrainer.ts';
 import { clock, km, kmh, percent } from '../format.ts';
+import type { ChaseRoad } from '../map/chase-camera.ts';
+import { RideView3D } from '../map/RideView3D.tsx';
 import { SwissMap } from '../map/SwissMap.tsx';
+import { type RideViewKind, useRideView } from '../ride/view.ts';
 import type { FinishedRide } from '../ride/export.ts';
 import {
   type FreeRideSession,
@@ -43,7 +46,9 @@ export function RideScreen(props: {
   const { state, workout } = ride;
   const [confirmFinish, setConfirmFinish] = useState(false);
 
-  useRideKeys(ride);
+  const [view, setView] = useRideView();
+  const hasMap = route !== null || ride.freeRide !== null;
+  useRideKeys(ride, hasMap ? () => setView(view === '3d' ? 'map' : '3d') : null);
 
   const statusText =
     state.status === 'ready'
@@ -133,7 +138,14 @@ export function RideScreen(props: {
       {route && (
         <>
           <ElevationProfile profile={route.profile} distanceM={state.positionM} />
-          <RouteRideMap track={route.track} distanceM={state.positionM} />
+          <ViewSwitch view={view} onChange={setView} />
+          <RouteRideMap
+            track={route.track}
+            course={ride.course}
+            distanceM={state.positionM}
+            speedMps={state.status === 'riding' ? state.speedMps : 0}
+            view={view}
+          />
         </>
       )}
       {ride.freeRide && (
@@ -142,7 +154,14 @@ export function RideScreen(props: {
             profile={profileWindow(ride.course.points, state.distanceM)}
             distanceM={Math.min(state.distanceM, PROFILE_BEHIND_M)}
           />
-          <FreeRideMap free={ride.freeRide} distanceM={state.distanceM} />
+          <ViewSwitch view={view} onChange={setView} />
+          <FreeRideMap
+            free={ride.freeRide}
+            course={ride.course}
+            distanceM={state.distanceM}
+            speedMps={state.status === 'riding' ? state.speedMps : 0}
+            view={view}
+          />
         </>
       )}
 
@@ -186,6 +205,7 @@ export function RideScreen(props: {
         )}
         <p className="meta">
           Space: start, pause, resume · L: lap
+          {hasMap && ' · V: map or 3D'}
           {ride.freeRide && ' · ← ↑ →: turn at the next junction'}
           {workout && ' · N: next part · T: +30 s · E: ERG on/off · + / −: harder or easier'}
         </p>
@@ -216,25 +236,79 @@ function profileWindow(
   return shifted.length >= 2 ? shifted : [...shifted, { ...shifted[0]!, distanceM: 1 }];
 }
 
-function RouteRideMap(props: { track: Track; distanceM: number }) {
-  const line = useMemo(
-    () => props.track.points.map(({ lat, lon }) => ({ lat, lon })),
-    [props.track],
+function RouteRideMap(props: {
+  track: Track;
+  course: Course;
+  distanceM: number;
+  speedMps: number;
+  view: RideViewKind;
+}) {
+  const { track, course } = props;
+  const line = useMemo(() => track.points.map(({ lat, lon }) => ({ lat, lon })), [track]);
+  const road = useMemo<ChaseRoad>(
+    () => ({
+      at: (d) => {
+        const { lat, lon } = positionAt(track, d);
+        return wgs84ToLv95(lat, lon);
+      },
+      heightAt: (d) => elevationAt(course, d),
+    }),
+    [track, course],
   );
-  const position = positionAt(props.track, props.distanceM);
-  return <SwissMap line={line} position={position} label="Route map" />;
+  if (props.view === '3d') {
+    return (
+      <RideView3D line={line} road={road} distanceM={props.distanceM} speedMps={props.speedMps} />
+    );
+  }
+  return <SwissMap line={line} position={positionAt(track, props.distanceM)} label="Route map" />;
 }
 
-function FreeRideMap(props: { free: FreeRideSession; distanceM: number }) {
+function FreeRideMap(props: {
+  free: FreeRideSession;
+  course: Course;
+  distanceM: number;
+  speedMps: number;
+  view: RideViewKind;
+}) {
   const { path, version } = props.free;
+  const { course } = props;
   // The road from 1 km back to the end of what is planned; redrawn when the plan changes.
   const from = Math.floor(props.distanceM / 500) * 500 - 1000;
   // `path` changes inside without becoming a new object; `version` counts those changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const line = useMemo(() => path.line(from, path.plannedM), [path, version, from]);
+  const road = useMemo<ChaseRoad>(
+    () => ({
+      at: (d) => path.positionAt(Math.max(0, Math.min(path.plannedM, d))),
+      heightAt: (d) => elevationAt(course, d),
+    }),
+    [path, course],
+  );
+  if (props.view === '3d') {
+    return (
+      <RideView3D line={line} road={road} distanceM={props.distanceM} speedMps={props.speedMps} />
+    );
+  }
   const at = path.positionAt(props.distanceM);
   const position = { ...lv95ToWgs84(at.e, at.n), bearingDeg: at.bearingDeg };
   return <SwissMap line={line} position={position} label="Free ride map" />;
+}
+
+function ViewSwitch(props: { view: RideViewKind; onChange: (view: RideViewKind) => void }) {
+  return (
+    <div className="view-switch" role="group" aria-label="View">
+      <button
+        type="button"
+        aria-pressed={props.view === 'map'}
+        onClick={() => props.onChange('map')}
+      >
+        Map
+      </button>
+      <button type="button" aria-pressed={props.view === '3d'} onClick={() => props.onChange('3d')}>
+        3D
+      </button>
+    </div>
+  );
 }
 
 /** An arrow for a turn of `turnDeg` degrees (negative is left). */
@@ -325,7 +399,7 @@ function pickByKey(free: FreeRideSession, code: string): void {
   if (next && next !== selected) free.choose(next);
 }
 
-function useRideKeys(ride: RideSession) {
+function useRideKeys(ride: RideSession, switchView: (() => void) | null) {
   const { state, workout, freeRide } = ride;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -339,6 +413,8 @@ function useRideKeys(ride: RideSession) {
         else ride.togglePause();
       } else if (event.code === 'KeyL') {
         ride.lap();
+      } else if (event.code === 'KeyV') {
+        switchView?.();
       } else if (workout && state.status !== 'finished') {
         if (event.code === 'KeyN') workout.skip();
         else if (event.code === 'KeyT') workout.extend(EXTEND_S);
@@ -349,7 +425,7 @@ function useRideKeys(ride: RideSession) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [ride, state.status, workout, freeRide]);
+  }, [ride, state.status, workout, freeRide, switchView]);
 }
 
 /** What the current part of the workout is called. */
