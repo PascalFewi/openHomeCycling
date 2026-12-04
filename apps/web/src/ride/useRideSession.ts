@@ -21,6 +21,7 @@ import {
   type RoadNetwork,
   type TurnOption,
 } from '@ohc/geo';
+import { type Messages, useI18n } from '../i18n/index.tsx';
 import { planAhead } from '../roads/riding.ts';
 import type { Trainer } from '@ohc/trainer';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -64,13 +65,13 @@ export interface RideSetup {
   freeRide?: FreeRideSetup | null;
 }
 
-export function rideName(setup: RideSetup): string {
+export function rideName(setup: RideSetup, t: Messages): string {
   const { route, workout } = setup;
   const free = setup.freeRide;
-  if (workout && free) return `${workout.name} on a free ride`;
+  if (workout && free) return t.ride.nameOnFreeRide(workout.name);
   if (free) return free.name;
-  if (workout && route) return `${workout.name} on ${route.name}`;
-  return workout?.name ?? route?.name ?? 'Flat road';
+  if (workout && route) return t.ride.nameOnRoute(workout.name, route.name);
+  return workout?.name ?? route?.name ?? t.home.flatRoad;
 }
 
 /** The engine's course for a free ride: the path's heights, smoothed like a route's. */
@@ -140,7 +141,8 @@ export function useRideSession(options: {
   log: (message: string) => void;
 }): RideSession {
   const { setup, settings, trainer, log } = options;
-  const name = rideName(setup);
+  const { t } = useI18n();
+  const name = rideName(setup, t);
   const free = setup.freeRide ?? null;
 
   const [ride] = useState(

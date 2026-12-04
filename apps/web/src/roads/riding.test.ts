@@ -1,5 +1,6 @@
 import { prepareRoute, RoadPath, type RoadEdge } from '@ohc/geo';
 import { describe, expect, test } from 'vitest';
+import { en } from '../i18n/en.ts';
 import { compass, headingAt, roadName, routeFileFromPath } from './riding.ts';
 
 function edge(
@@ -33,7 +34,7 @@ function edge(
 
 describe('riding helpers', () => {
   test('compass directions', () => {
-    expect([0, 44, 46, 90, 180, 225, 315, 359, -90].map(compass)).toEqual([
+    expect([0, 44, 46, 90, 180, 225, 315, 359, -90].map((b) => compass(b, en))).toEqual([
       'north',
       'north-east',
       'north-east',
@@ -47,9 +48,9 @@ describe('riding helpers', () => {
   });
 
   test('roads without a name are described by their kind', () => {
-    expect(roadName({ name: 'Klausenstrasse', roadClass: 'primary' })).toBe('Klausenstrasse');
-    expect(roadName({ name: null, roadClass: 'track' })).toBe('a farm track');
-    expect(roadName({ name: null, roadClass: 'residential' })).toBe('an unnamed road');
+    expect(roadName({ name: 'Klausenstrasse', roadClass: 'primary' }, en)).toBe('Klausenstrasse');
+    expect(roadName({ name: null, roadClass: 'track' }, en)).toBe('a farm track');
+    expect(roadName({ name: null, roadClass: 'residential' }, en)).toBe('an unnamed road');
   });
 
   test('heading along a road in either direction', () => {

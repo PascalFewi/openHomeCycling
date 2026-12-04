@@ -1,6 +1,7 @@
 import { type PowerUnit, powerZone, toFtpFraction, type WorkoutSegment } from '@ohc/core';
 import { useId, useMemo } from 'react';
 import { clock } from '../format.ts';
+import { useI18n } from '../i18n/index.tsx';
 
 const WIDTH = 1000;
 const HEIGHT = 200;
@@ -24,6 +25,7 @@ export function WorkoutGraph(props: {
   height?: 'small' | 'large';
   label: string;
 }) {
+  const { t } = useI18n();
   const { segments, powerUnit, ftpW, elapsedS, actualW, selectedStep } = props;
   // Several graphs can be on one page; each needs its own pattern id.
   const hatchId = `free-hatch-${useId().replace(/[^\w-]/g, '')}`;
@@ -127,7 +129,7 @@ export function WorkoutGraph(props: {
       </svg>
       <figcaption>
         <span>0:00</span>
-        <span>FTP line at {Math.round(ftpW)} W</span>
+        <span>{t.workouts.ftpLine(String(Math.round(ftpW)))}</span>
         <span>{clock(shape.totalS)}</span>
       </figcaption>
     </figure>

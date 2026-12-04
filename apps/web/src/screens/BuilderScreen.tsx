@@ -12,6 +12,7 @@ import { VISIBILITIES, type Visibility } from '@ohc/server/api';
 import { useMemo, useState } from 'react';
 import { WorkoutGraph } from '../components/WorkoutGraph.tsx';
 import { clock, parseDuration } from '../format.ts';
+import { useI18n } from '../i18n/index.tsx';
 
 const NEW_STEPS: Record<WorkoutStep['type'], (unit: PowerUnit, ftpW: number) => WorkoutStep> = {
   steady: (unit, ftpW) => ({ type: 'steady', durationS: 300, power: power(0.75, unit, ftpW) }),
@@ -30,13 +31,6 @@ const NEW_STEPS: Record<WorkoutStep['type'], (unit: PowerUnit, ftpW: number) => 
     offPower: power(0.5, unit, ftpW),
   }),
   free: () => ({ type: 'free', durationS: 300 }),
-};
-
-const STEP_NAMES: Record<WorkoutStep['type'], string> = {
-  steady: 'Steady',
-  ramp: 'Ramp',
-  intervals: 'Intervals',
-  free: 'Free ride',
 };
 
 /** A fraction of FTP in the workout's unit. */
@@ -63,12 +57,6 @@ function convertStep(step: WorkoutStep, from: PowerUnit, to: PowerUnit, ftpW: nu
   }
 }
 
-const VISIBILITY_LABELS: Record<Visibility, string> = {
-  private: 'Only me',
-  unlisted: 'Anyone on this server I send the link to',
-  public: 'Everyone on this server, listed in the library',
-};
-
 export function BuilderScreen(props: {
   initial: Workout;
   /** Who can see the workout on the server; null when it is kept in the browser. */
@@ -77,6 +65,7 @@ export function BuilderScreen(props: {
   onSave: (workout: Workout, visibility: Visibility | undefined) => Promise<void>;
   onCancel: () => void;
 }) {
+  const { t, f, errorText } = useI18n();
   const { ftpW } = props;
   const [draft, setDraft] = useState<Workout>(() => structuredClone(props.initial));
   const [visibility, setVisibility] = useState(props.visibility);
@@ -106,22 +95,22 @@ export function BuilderScreen(props: {
     try {
       valid = validateWorkout(draft);
     } catch (e) {
-      setError(e instanceof WorkoutError ? `Please check ${e.message}` : String(e));
+      setError(e instanceof WorkoutError ? t.builder.check(e.message) : errorText(e));
       return;
     }
     if (valid.steps.length === 0) {
-      setError('Add at least one step.');
+      setError(t.builder.needsStep);
       return;
     }
     if (!valid.name.trim()) {
-      setError('Give the workout a name.');
+      setError(t.builder.needsName);
       return;
     }
     setSaving(true);
     try {
       await props.onSave(valid, visibility ?? undefined);
     } catch (e) {
-      setError(`Could not save: ${e instanceof Error ? e.message : String(e)}`);
+      setError(t.builder.notSaved(errorText(e)));
       setSaving(false);
     }
   };
@@ -131,10 +120,10 @@ export function BuilderScreen(props: {
   return (
     <main className="builder">
       <header>
-        <h1>Workout builder</h1>
+        <h1>{t.builder.title}</h1>
         <p>
-          {clock(stats.durationS)} · load {Math.round(stats.load)} · intensity{' '}
-          {stats.intensityFactor.toFixed(2)}
+          {clock(stats.durationS)} · {t.common.load(f.number(stats.load))} ·{' '}
+          {t.builder.intensity(f.number(stats.intensityFactor, 2))}
         </p>
       </header>
 
@@ -143,14 +132,14 @@ export function BuilderScreen(props: {
         powerUnit={draft.powerUnit}
         ftpW={ftpW}
         selectedStep={selected}
-        label={`Graph of ${draft.name}`}
+        label={t.common.graphOf(draft.name)}
       />
 
       <section aria-labelledby="details-heading">
-        <h2 id="details-heading">Details</h2>
+        <h2 id="details-heading">{t.builder.details}</h2>
         <div className="settings">
           <label>
-            Name
+            {t.common.name}
             <input
               value={draft.name}
               maxLength={200}
@@ -158,7 +147,7 @@ export function BuilderScreen(props: {
             />
           </label>
           <label>
-            Description
+            {t.builder.description}
             <textarea
               value={draft.description}
               rows={3}
@@ -167,7 +156,7 @@ export function BuilderScreen(props: {
             />
           </label>
           <label>
-            Tags, separated by commas
+            {t.builder.tags}
             <input
               value={draft.tags.join(', ')}
               onChange={(e) =>
@@ -181,7 +170,7 @@ export function BuilderScreen(props: {
             />
           </label>
           <fieldset className="inline">
-            <legend>Targets in</legend>
+            <legend>{t.builder.targetsIn}</legend>
             {(['ftp', 'watts'] as const).map((unit) => (
               <label key={unit}>
                 <input
@@ -196,13 +185,13 @@ export function BuilderScreen(props: {
                     }))
                   }
                 />
-                {unit === 'ftp' ? '% of FTP' : 'Watts'}
+                {unit === 'ftp' ? t.builder.percentOfFtp : t.builder.watts}
               </label>
             ))}
           </fieldset>
           {visibility !== null && (
             <fieldset className="inline">
-              <legend>Who can see it</legend>
+              <legend>{t.builder.whoCanSee}</legend>
               {VISIBILITIES.map((option) => (
                 <label key={option}>
                   <input
@@ -211,7 +200,7 @@ export function BuilderScreen(props: {
                     checked={visibility === option}
                     onChange={() => setVisibility(option)}
                   />
-                  {VISIBILITY_LABELS[option]}
+                  {t.builder.visibility[option]}
                 </label>
               ))}
             </fieldset>
@@ -220,7 +209,7 @@ export function BuilderScreen(props: {
       </section>
 
       <section aria-labelledby="steps-heading">
-        <h2 id="steps-heading">Steps</h2>
+        <h2 id="steps-heading">{t.builder.steps}</h2>
         <ol className="steps">
           {draft.steps.map((step, index) => (
             <li
@@ -232,14 +221,14 @@ export function BuilderScreen(props: {
             >
               <div className="step-head">
                 <strong>
-                  {index + 1}. {STEP_NAMES[step.type]}
+                  {index + 1}. {t.builder.stepNames[step.type]}
                 </strong>
                 <span className="step-tools">
                   <button
                     type="button"
                     onClick={() => moveStep(index, -1)}
                     disabled={index === 0}
-                    aria-label={`Move step ${index + 1} up`}
+                    aria-label={t.builder.moveUp(index + 1)}
                   >
                     ↑
                   </button>
@@ -247,7 +236,7 @@ export function BuilderScreen(props: {
                     type="button"
                     onClick={() => moveStep(index, 1)}
                     disabled={index === draft.steps.length - 1}
-                    aria-label={`Move step ${index + 1} down`}
+                    aria-label={t.builder.moveDown(index + 1)}
                   >
                     ↓
                   </button>
@@ -263,9 +252,9 @@ export function BuilderScreen(props: {
                         ],
                       }))
                     }
-                    aria-label={`Duplicate step ${index + 1}`}
+                    aria-label={t.builder.duplicateStep(index + 1)}
                   >
-                    Duplicate
+                    {t.builder.duplicate}
                   </button>
                   <button
                     type="button"
@@ -273,9 +262,9 @@ export function BuilderScreen(props: {
                       setDraft((d) => ({ ...d, steps: d.steps.filter((_, i) => i !== index) }));
                       setSelected(null);
                     }}
-                    aria-label={`Remove step ${index + 1}`}
+                    aria-label={t.builder.removeStep(index + 1)}
                   >
-                    Remove
+                    {t.common.remove}
                   </button>
                 </span>
               </div>
@@ -302,13 +291,13 @@ export function BuilderScreen(props: {
                 setSelected(draft.steps.length);
               }}
             >
-              Add {STEP_NAMES[type].toLowerCase()}
+              {t.builder.add[type]}
             </button>
           ))}
         </div>
       </section>
 
-      <section aria-label="Save">
+      <section aria-label={t.builder.saveSection}>
         {error && (
           <p className="notice" role="alert">
             {error}
@@ -316,10 +305,10 @@ export function BuilderScreen(props: {
         )}
         <div className="actions">
           <button type="button" className="primary" onClick={() => void save()} disabled={saving}>
-            Save workout
+            {t.builder.save}
           </button>
           <button type="button" onClick={props.onCancel}>
-            Cancel
+            {t.common.cancel}
           </button>
         </div>
       </section>
@@ -334,17 +323,33 @@ function StepEditor(props: {
   unitLabel: string;
   onChange: (step: WorkoutStep) => void;
 }) {
+  const { t } = useI18n();
   const { step, unit, unitLabel, onChange } = props;
   const n = props.index + 1;
   const powerField = (label: string, value: number, set: (v: number) => void) => (
-    <PowerField label={label} unit={unit} unitLabel={unitLabel} value={value} onChange={set} />
+    <PowerField
+      step={n}
+      label={label}
+      unit={unit}
+      unitLabel={unitLabel}
+      value={value}
+      onChange={set}
+    />
   );
   const cadence = (
     label: string,
     value: number | undefined,
     set: (v: number | undefined) => void,
   ) => (
-    <OptionalNumberField label={label} unit="rpm" value={value} min={20} max={200} onChange={set} />
+    <OptionalNumberField
+      step={n}
+      label={label}
+      unit={t.units.rpm}
+      value={value}
+      min={20}
+      max={200}
+      onChange={set}
+    />
   );
 
   let fields;
@@ -353,12 +358,13 @@ function StepEditor(props: {
       fields = (
         <>
           <DurationField
-            label={`Step ${n} duration`}
+            step={n}
+            label={t.builder.duration}
             value={step.durationS}
             onChange={(durationS) => onChange({ ...step, durationS })}
           />
-          {powerField(`Step ${n} power`, step.power, (power) => onChange({ ...step, power }))}
-          {cadence(`Step ${n} cadence`, step.cadenceRpm, (cadenceRpm) =>
+          {powerField(t.builder.power, step.power, (power) => onChange({ ...step, power }))}
+          {cadence(t.builder.cadence, step.cadenceRpm, (cadenceRpm) =>
             onChange(withOptional(step, 'cadenceRpm', cadenceRpm)),
           )}
         </>
@@ -368,7 +374,7 @@ function StepEditor(props: {
       fields = (
         <>
           <label>
-            Kind
+            {t.builder.kind}
             <select
               value={step.role ?? 'ramp'}
               onChange={(e) =>
@@ -383,19 +389,20 @@ function StepEditor(props: {
                 )
               }
             >
-              <option value="ramp">Ramp</option>
-              <option value="warmup">Warm-up</option>
-              <option value="cooldown">Cool-down</option>
+              <option value="ramp">{t.builder.ramp}</option>
+              <option value="warmup">{t.builder.warmup}</option>
+              <option value="cooldown">{t.builder.cooldown}</option>
             </select>
           </label>
           <DurationField
-            label={`Step ${n} duration`}
+            step={n}
+            label={t.builder.duration}
             value={step.durationS}
             onChange={(durationS) => onChange({ ...step, durationS })}
           />
-          {powerField(`Step ${n} start power`, step.from, (from) => onChange({ ...step, from }))}
-          {powerField(`Step ${n} end power`, step.to, (to) => onChange({ ...step, to }))}
-          {cadence(`Step ${n} cadence`, step.cadenceRpm, (cadenceRpm) =>
+          {powerField(t.builder.startPower, step.from, (from) => onChange({ ...step, from }))}
+          {powerField(t.builder.endPower, step.to, (to) => onChange({ ...step, to }))}
+          {cadence(t.builder.cadence, step.cadenceRpm, (cadenceRpm) =>
             onChange(withOptional(step, 'cadenceRpm', cadenceRpm)),
           )}
         </>
@@ -405,7 +412,8 @@ function StepEditor(props: {
       fields = (
         <>
           <OptionalNumberField
-            label={`Step ${n} repeats`}
+            step={n}
+            label={t.builder.repeats}
             unit="×"
             value={step.repeat}
             min={1}
@@ -415,26 +423,26 @@ function StepEditor(props: {
             }
           />
           <DurationField
-            label={`Step ${n} on duration`}
+            step={n}
+            label={t.builder.onDuration}
             value={step.onDurationS}
             onChange={(onDurationS) => onChange({ ...step, onDurationS })}
           />
-          {powerField(`Step ${n} on power`, step.onPower, (onPower) =>
-            onChange({ ...step, onPower }),
-          )}
-          {cadence(`Step ${n} on cadence`, step.onCadenceRpm, (v) =>
+          {powerField(t.builder.onPower, step.onPower, (onPower) => onChange({ ...step, onPower }))}
+          {cadence(t.builder.onCadence, step.onCadenceRpm, (v) =>
             onChange(withOptional(step, 'onCadenceRpm', v)),
           )}
           <DurationField
-            label={`Step ${n} off duration`}
+            step={n}
+            label={t.builder.offDuration}
             value={step.offDurationS}
             min={0}
             onChange={(offDurationS) => onChange({ ...step, offDurationS })}
           />
-          {powerField(`Step ${n} off power`, step.offPower, (offPower) =>
+          {powerField(t.builder.offPower, step.offPower, (offPower) =>
             onChange({ ...step, offPower }),
           )}
-          {cadence(`Step ${n} off cadence`, step.offCadenceRpm, (v) =>
+          {cadence(t.builder.offCadence, step.offCadenceRpm, (v) =>
             onChange(withOptional(step, 'offCadenceRpm', v)),
           )}
         </>
@@ -444,7 +452,8 @@ function StepEditor(props: {
       fields = (
         <>
           <DurationField
-            label={`Step ${n} duration`}
+            step={n}
+            label={t.builder.duration}
             value={step.durationS}
             onChange={(durationS) => onChange({ ...step, durationS })}
           />
@@ -456,9 +465,9 @@ function StepEditor(props: {
                 onChange(withOptional(step, 'maxEffort', e.target.checked ? true : undefined))
               }
             />
-            All-out effort
+            {t.builder.allOut}
           </label>
-          {cadence(`Step ${n} cadence`, step.cadenceRpm, (cadenceRpm) =>
+          {cadence(t.builder.cadence, step.cadenceRpm, (cadenceRpm) =>
             onChange(withOptional(step, 'cadenceRpm', cadenceRpm)),
           )}
         </>
@@ -487,19 +496,20 @@ function withOptional<T extends WorkoutStep, K extends string>(step: T, key: K, 
 }
 
 function CueEditor(props: { cues: Cue[]; stepNumber: number; onChange: (cues: Cue[]) => void }) {
+  const { t } = useI18n();
   const { cues, onChange } = props;
   return (
     <div className="cues">
       {cues.map((cue, i) => (
         <div className="cue-row" key={i}>
           <DurationField
-            label={`Message ${i + 1} at`}
+            label={t.builder.messageAt(i + 1)}
             value={cue.offsetS}
             min={0}
             onChange={(offsetS) => onChange(cues.map((c, j) => (j === i ? { ...c, offsetS } : c)))}
           />
           <label className="cue-text">
-            Text
+            {t.builder.messageText}
             <input
               value={cue.text}
               maxLength={500}
@@ -513,7 +523,7 @@ function CueEditor(props: { cues: Cue[]; stepNumber: number; onChange: (cues: Cu
             className="link"
             onClick={() => onChange(cues.filter((_, j) => j !== i))}
           >
-            Remove message
+            {t.builder.removeMessage}
           </button>
         </div>
       ))}
@@ -522,7 +532,7 @@ function CueEditor(props: { cues: Cue[]; stepNumber: number; onChange: (cues: Cu
         className="link"
         onClick={() => onChange([...cues, { offsetS: 0, text: '' }])}
       >
-        Add a message to step {props.stepNumber}
+        {t.builder.addMessage(props.stepNumber)}
       </button>
     </div>
   );
@@ -548,20 +558,22 @@ function useDraftText<T>(value: T, format: (value: T) => string) {
 }
 
 function DurationField(props: {
+  step?: number;
   label: string;
   value: number;
   min?: number;
   onChange: (seconds: number) => void;
 }) {
+  const { t } = useI18n();
   const min = props.min ?? 1;
   const { text, edit, reset } = useDraftText(props.value, clock);
   return (
     <label>
-      <FieldLabel text={props.label} />
+      <FieldLabel step={props.step} text={props.label} />
       <input
         className="duration"
         inputMode="numeric"
-        placeholder="m:ss"
+        placeholder={t.builder.durationFormat}
         value={text}
         onChange={(e) => {
           const seconds = parseDuration(e.target.value);
@@ -579,6 +591,7 @@ function DurationField(props: {
 }
 
 function PowerField(props: {
+  step: number;
   label: string;
   unit: PowerUnit;
   unitLabel: string;
@@ -591,7 +604,7 @@ function PowerField(props: {
   );
   return (
     <label>
-      <FieldLabel text={props.label} />
+      <FieldLabel step={props.step} text={props.label} />
       <span className="number-field">
         <input
           type="number"
@@ -616,6 +629,7 @@ function PowerField(props: {
 }
 
 function OptionalNumberField(props: {
+  step: number;
   label: string;
   unit: string;
   value: number | undefined;
@@ -628,7 +642,7 @@ function OptionalNumberField(props: {
   );
   return (
     <label>
-      <FieldLabel text={props.label} />
+      <FieldLabel step={props.step} text={props.label} />
       <span className="number-field">
         <input
           type="number"
@@ -659,17 +673,15 @@ function OptionalNumberField(props: {
 }
 
 /**
- * Field labels inside a step start with "Step 3 …" so that each field has a unique name for
- * screen readers. On screen the step number is already in the box heading, so it is hidden.
+ * Field labels inside a step start with "Step 3" so that each field has a unique name for screen
+ * readers. On screen the step number is already in the box heading, so it is hidden.
  */
-function FieldLabel({ text }: { text: string }) {
-  const match = /^(Step \d+ )(.)(.*)$/.exec(text);
-  if (!match) return <>{text}</>;
+function FieldLabel({ step, text }: { step?: number; text: string }) {
+  const { t } = useI18n();
   return (
     <>
-      <span className="visually-hidden">{match[1]}</span>
-      {match[2]!.toUpperCase()}
-      {match[3]}
+      {step !== undefined && <span className="visually-hidden">{t.builder.step(step)} </span>}
+      {text}
     </>
   );
 }

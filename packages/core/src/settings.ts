@@ -1,3 +1,6 @@
+/** What distances, heights and weights are shown in. Everything is stored in metric units. */
+export type Units = 'metric' | 'imperial';
+
 /**
  * The rider's settings, shared by the browser (which keeps them locally) and the server (which
  * keeps them for a signed-in rider). Weight is personal: the server never shows it to anyone
@@ -14,6 +17,7 @@ export interface RiderSettings {
   trainerDifficulty: number;
   /** Steepest gradient sent to the trainer, as a fraction. */
   maxTrainerGrade: number;
+  units: Units;
 }
 
 export const DEFAULT_SETTINGS: RiderSettings = {
@@ -23,12 +27,16 @@ export const DEFAULT_SETTINGS: RiderSettings = {
   maxHeartRateBpm: null,
   trainerDifficulty: 0.5,
   maxTrainerGrade: 0.15,
+  units: 'metric',
 };
 
-type NumberKey = Exclude<keyof RiderSettings, 'maxHeartRateBpm'>;
+type NumberKey = Exclude<keyof RiderSettings, 'maxHeartRateBpm' | 'units'>;
 
-/** Accepted range of each setting. */
-export const SETTINGS_LIMITS: Record<keyof RiderSettings, readonly [number, number]> = {
+/** Accepted range of each number. */
+export const SETTINGS_LIMITS: Record<
+  Exclude<keyof RiderSettings, 'units'>,
+  readonly [number, number]
+> = {
   riderMassKg: [30, 200],
   bikeMassKg: [3, 30],
   ftpW: [50, 700],
@@ -49,7 +57,7 @@ export class SettingsError extends Error {
   override name = 'SettingsError';
 }
 
-function inRange(key: keyof RiderSettings, value: unknown): value is number {
+function inRange(key: keyof typeof SETTINGS_LIMITS, value: unknown): value is number {
   const [min, max] = SETTINGS_LIMITS[key];
   return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
 }
@@ -70,12 +78,14 @@ export function sanitizeSettings(value: unknown): RiderSettings {
   result.maxHeartRateBpm = inRange('maxHeartRateBpm', maxHeartRate)
     ? Math.round(maxHeartRate)
     : null;
+  if (input.units === 'imperial') result.units = 'imperial';
   return result;
 }
 
 /**
  * Strict: every setting must be present and within its limits, or this throws. Unknown fields
- * are dropped. For anything sent over the network.
+ * are dropped. For anything sent over the network. Units may be missing: clients from before
+ * they existed do not send them.
  */
 export function validateSettings(value: unknown): RiderSettings {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -91,6 +101,9 @@ export function validateSettings(value: unknown): RiderSettings {
   if (input.maxHeartRateBpm !== null && !inRange('maxHeartRateBpm', input.maxHeartRateBpm)) {
     const [min, max] = SETTINGS_LIMITS.maxHeartRateBpm;
     throw new SettingsError(`maxHeartRateBpm must be null or a number from ${min} to ${max}`);
+  }
+  if (input.units !== undefined && input.units !== 'metric' && input.units !== 'imperial') {
+    throw new SettingsError('units must be "metric" or "imperial"');
   }
   return sanitizeSettings(input);
 }

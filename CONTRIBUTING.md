@@ -60,3 +60,12 @@ Packages export their TypeScript source directly; there is no build step between
 - TypeScript is pinned to 6.x until the lint tooling supports 7.
 - Do not copy code from AGPL or GPL projects. This repository is MIT. Use the Bluetooth specifications and other primary sources for protocol details.
 - Never commit geodata. Datasets are downloaded or generated. The one exception is the 47 KB test dataset in `apps/web/e2e/fixtures`.
+
+## Texts and translations
+
+Every text in the app is in `apps/web/src/i18n`, one file per language. `en.ts` decides which texts there are; the compiler reports any that are missing in the others.
+
+- Change or add a text in all four files. If you do not speak a language, write your best attempt and say so in the pull request.
+- German uses Swiss spelling ("ss", never "ß") and "du"; French uses "vous"; Italian uses "tu".
+- Messages thrown by the server and the packages are in English. To have one translated, add it to `errors.ts`; a test checks that its wording still matches the source.
+- To add a language, copy `en.ts`, translate it, and add it to `LANGUAGES`, `SWISS` and `loadMessages` in `index.tsx`.

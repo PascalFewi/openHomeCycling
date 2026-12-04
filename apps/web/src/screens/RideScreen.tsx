@@ -5,7 +5,8 @@ import { ElevationProfile } from '../components/ElevationProfile.tsx';
 import { Reading } from '../components/devices.tsx';
 import { WorkoutGraph } from '../components/WorkoutGraph.tsx';
 import type { TrainerSession } from '../devices/useTrainer.ts';
-import { clock, km, kmh, percent } from '../format.ts';
+import { clock } from '../format.ts';
+import { type Messages, useI18n } from '../i18n/index.tsx';
 import type { ChaseRoad } from '../map/chase-camera.ts';
 import { RideView3D } from '../map/RideView3D.tsx';
 import { SwissMap } from '../map/SwissMap.tsx';
@@ -33,6 +34,7 @@ export function RideScreen(props: {
   onCancel: () => void;
   log: (message: string) => void;
 }) {
+  const { t, f } = useI18n();
   const { setup, session } = props;
   const { route } = setup;
   const ride = useRideSession({
@@ -52,14 +54,14 @@ export function RideScreen(props: {
 
   const statusText =
     state.status === 'ready'
-      ? 'Ready'
+      ? t.ride.ready
       : state.status === 'paused'
         ? state.pauseReason === 'auto'
-          ? 'Paused: start pedalling to continue'
-          : 'Paused'
+          ? t.ride.autoPaused
+          : t.ride.paused
         : state.status === 'finished'
-          ? 'Finished'
-          : 'Riding';
+          ? t.ride.finished
+          : t.ride.riding;
   const loops = !setup.freeRide && (setup.workout !== null || route === null);
 
   return (
@@ -73,16 +75,15 @@ export function RideScreen(props: {
 
       {session.connection === 'reconnecting' && (
         <p className="notice" role="alert">
-          Trainer connection lost. Reconnecting… The ride pauses until power returns.
+          {t.ride.reconnecting}
         </p>
       )}
       {!session.trainer && (
         <p className="notice" role="alert">
-          No trainer connected.{' '}
+          {t.ride.noTrainer}{' '}
           <button type="button" className="link" onClick={props.onCancel}>
-            Go back
-          </button>{' '}
-          to connect one.
+            {t.ride.goBack}
+          </button>
         </p>
       )}
 
@@ -97,40 +98,65 @@ export function RideScreen(props: {
       )}
 
       <dl className="readings hud">
-        <Reading label="Power" unit="W" testId="hud-power" value={session.measurement?.powerW} />
-        <Reading label="Speed" unit="km/h" testId="hud-speed" value={kmh(state.speedMps)} />
-        <Reading label="Gradient" unit="%" testId="hud-grade" value={percent(state.grade)} />
+        <Reading
+          label={t.ride.power}
+          unit="W"
+          testId="hud-power"
+          value={session.measurement?.powerW}
+        />
+        <Reading
+          label={t.ride.speed}
+          unit={f.speedUnit}
+          testId="hud-speed"
+          value={f.speed(state.speedMps)}
+        />
+        <Reading
+          label={t.ride.gradient}
+          unit="%"
+          testId="hud-grade"
+          value={f.percent(state.grade)}
+        />
         {ride.ergTargetW !== null ? (
-          <Reading label="Trainer holds" unit="W" testId="hud-erg" value={ride.ergTargetW} />
+          <Reading label={t.ride.trainerHolds} unit="W" testId="hud-erg" value={ride.ergTargetW} />
         ) : (
           <Reading
-            label="Trainer gradient"
+            label={t.ride.trainerGradient}
             unit="%"
             testId="hud-felt-grade"
-            value={ride.feltGrade === null ? null : percent(ride.feltGrade)}
+            value={ride.feltGrade === null ? null : f.percent(ride.feltGrade)}
           />
         )}
-        <Reading label="Cadence" unit="rpm" testId="hud-cadence" value={state.cadenceRpm} />
         <Reading
-          label="Heart rate"
+          label={t.ride.cadence}
+          unit={t.units.rpm}
+          testId="hud-cadence"
+          value={state.cadenceRpm}
+        />
+        <Reading
+          label={t.ride.heartRate}
           unit={
             state.heartRateBpm !== null && props.settings.maxHeartRateBpm
-              ? `bpm · ${Math.round((state.heartRateBpm / props.settings.maxHeartRateBpm) * 100)} % of max`
-              : 'bpm'
+              ? `${t.units.bpm} · ${t.ride.ofMax(f.percent(state.heartRateBpm / props.settings.maxHeartRateBpm, 0))}`
+              : t.units.bpm
           }
           value={state.heartRateBpm}
         />
-        <Reading label="Distance" unit="km" testId="hud-distance" value={km(state.distanceM, 2)} />
+        <Reading
+          label={t.ride.distance}
+          unit={f.distanceUnit}
+          testId="hud-distance"
+          value={f.distance(state.distanceM, 2)}
+        />
         {!loops && route && (
           <Reading
-            label="To go"
-            unit="km"
-            value={km(Math.max(0, route.lengthM - state.distanceM), 2)}
+            label={t.ride.toGo}
+            unit={f.distanceUnit}
+            value={f.distance(Math.max(0, route.lengthM - state.distanceM), 2)}
           />
         )}
-        {loops && route && <Reading label="Laps of the route" unit="" value={state.courseLaps} />}
-        <Reading label="Time" unit="" testId="hud-time" value={clock(state.movingS)} />
-        <Reading label="Climbed" unit="m" value={Math.round(state.ascentM)} />
+        {loops && route && <Reading label={t.ride.laps} unit="" value={state.courseLaps} />}
+        <Reading label={t.ride.time} unit="" testId="hud-time" value={clock(state.movingS)} />
+        <Reading label={t.ride.climbed} unit={f.heightUnit} value={f.height(state.ascentM)} />
       </dl>
 
       {ride.freeRide && <TurnPanel free={ride.freeRide} distanceM={state.distanceM} />}
@@ -169,27 +195,27 @@ export function RideScreen(props: {
         {state.status === 'ready' ? (
           <>
             <button type="button" className="primary" onClick={ride.start}>
-              Start
+              {t.ride.start}
             </button>
             <button type="button" onClick={props.onCancel}>
-              Back
+              {t.common.back}
             </button>
           </>
         ) : (
           <>
             <button type="button" onClick={ride.togglePause} disabled={state.status === 'finished'}>
-              {state.status === 'paused' ? 'Resume' : 'Pause'}
+              {state.status === 'paused' ? t.ride.resume : t.ride.pause}
             </button>
             <button type="button" onClick={ride.lap} disabled={state.status !== 'riding'}>
-              Lap
+              {t.ride.lap}
             </button>
             {confirmFinish ? (
               <>
                 <button type="button" className="primary" onClick={ride.finish}>
-                  Yes, finish ride
+                  {t.ride.confirmFinish}
                 </button>
                 <button type="button" onClick={() => setConfirmFinish(false)}>
-                  Keep riding
+                  {t.ride.keepRiding}
                 </button>
               </>
             ) : (
@@ -198,16 +224,16 @@ export function RideScreen(props: {
                 onClick={() => setConfirmFinish(true)}
                 disabled={state.status === 'finished'}
               >
-                Finish
+                {t.ride.finish}
               </button>
             )}
           </>
         )}
         <p className="meta">
-          Space: start, pause, resume · L: lap
-          {hasMap && ' · V: map or 3D'}
-          {ride.freeRide && ' · ← ↑ →: turn at the next junction'}
-          {workout && ' · N: next part · T: +30 s · E: ERG on/off · + / −: harder or easier'}
+          {t.ride.keys}
+          {hasMap && ` · ${t.ride.keyView}`}
+          {ride.freeRide && ` · ${t.ride.keyTurns}`}
+          {workout && ` · ${t.ride.keyWorkout}`}
         </p>
       </div>
 
@@ -243,6 +269,7 @@ function RouteRideMap(props: {
   speedMps: number;
   view: RideViewKind;
 }) {
+  const { t } = useI18n();
   const { track, course } = props;
   const line = useMemo(() => track.points.map(({ lat, lon }) => ({ lat, lon })), [track]);
   const road = useMemo<ChaseRoad>(
@@ -260,7 +287,9 @@ function RouteRideMap(props: {
       <RideView3D line={line} road={road} distanceM={props.distanceM} speedMps={props.speedMps} />
     );
   }
-  return <SwissMap line={line} position={positionAt(track, props.distanceM)} label="Route map" />;
+  return (
+    <SwissMap line={line} position={positionAt(track, props.distanceM)} label={t.ride.routeMap} />
+  );
 }
 
 function FreeRideMap(props: {
@@ -270,6 +299,7 @@ function FreeRideMap(props: {
   speedMps: number;
   view: RideViewKind;
 }) {
+  const { t } = useI18n();
   const { path, version } = props.free;
   const { course } = props;
   // The road from 1 km back to the end of what is planned; redrawn when the plan changes.
@@ -291,21 +321,22 @@ function FreeRideMap(props: {
   }
   const at = path.positionAt(props.distanceM);
   const position = { ...lv95ToWgs84(at.e, at.n), bearingDeg: at.bearingDeg };
-  return <SwissMap line={line} position={position} label="Free ride map" />;
+  return <SwissMap line={line} position={position} label={t.ride.freeRideMap} />;
 }
 
 function ViewSwitch(props: { view: RideViewKind; onChange: (view: RideViewKind) => void }) {
+  const { t } = useI18n();
   return (
-    <div className="view-switch" role="group" aria-label="View">
+    <div className="view-switch" role="group" aria-label={t.ride.view}>
       <button
         type="button"
         aria-pressed={props.view === 'map'}
         onClick={() => props.onChange('map')}
       >
-        Map
+        {t.ride.viewMap}
       </button>
       <button type="button" aria-pressed={props.view === '3d'} onClick={() => props.onChange('3d')}>
-        3D
+        {t.ride.view3d}
       </button>
     </div>
   );
@@ -324,37 +355,37 @@ function turnArrow(option: TurnOption): string {
   return '↘';
 }
 
-function turnWords(option: TurnOption): string {
-  if (option.uTurn) return 'Turn round';
-  const t = option.turnDeg;
-  if (Math.abs(t) <= 20) return 'Straight on';
-  const side = t < 0 ? 'left' : 'right';
-  if (Math.abs(t) <= 60) return `Bear ${side}`;
-  if (Math.abs(t) <= 120) return `Turn ${side}`;
-  return `Sharp ${side}`;
+function turnWords(option: TurnOption, { turns }: Messages['ride']): string {
+  if (option.uTurn) return turns.round;
+  const left = option.turnDeg < 0;
+  const t = Math.abs(option.turnDeg);
+  if (t <= 20) return turns.straight;
+  if (t <= 60) return left ? turns.bearLeft : turns.bearRight;
+  if (t <= 120) return left ? turns.left : turns.right;
+  return left ? turns.sharpLeft : turns.sharpRight;
 }
 
 function TurnPanel(props: { free: FreeRideSession; distanceM: number }) {
+  const { t, f } = useI18n();
   const { junction, choose, path } = props.free;
   const aheadM = path.plannedM - props.distanceM;
   if (!junction) {
     return (
-      <section className="turns" aria-label="Next junction">
+      <section className="turns" aria-label={t.ride.nextJunction}>
         <p className="meta">
-          {aheadM > 500 ? `No junction in the next ${km(aheadM, 1)} km` : 'Loading the road ahead…'}
+          {aheadM > 500 ? t.ride.noJunction(f.ahead(aheadM)) : t.ride.loadingRoads}
         </p>
       </section>
     );
   }
   const toGo = Math.max(0, junction.atM - props.distanceM);
-  const single = junction.options.length === 1;
+  const deadEnd = junction.options.length === 1 && junction.selected.uTurn;
   return (
-    <section className="turns" aria-label="Next junction">
+    <section className="turns" aria-label={t.ride.nextJunction}>
       <p className="turns-distance" data-testid="junction-distance">
-        {single && junction.selected.uTurn ? 'Road ends' : 'Junction'} in{' '}
-        {toGo >= 1000 ? `${km(toGo, 1)} km` : `${Math.round(toGo / 10) * 10} m`}
+        {deadEnd ? t.ride.roadEndsIn(f.ahead(toGo)) : t.ride.junctionIn(f.ahead(toGo))}
       </p>
-      <div className="turn-options" role="group" aria-label="Which way">
+      <div className="turn-options" role="group" aria-label={t.ride.whichWay}>
         {junction.options.map((option) => {
           const selected = option === junction.selected;
           return (
@@ -363,18 +394,18 @@ function TurnPanel(props: { free: FreeRideSession; distanceM: number }) {
               type="button"
               className={selected ? 'turn-option selected' : 'turn-option'}
               aria-pressed={selected}
-              aria-label={`${turnWords(option)} onto ${roadName(option)}`}
+              aria-label={t.ride.onto(turnWords(option, t.ride), roadName(option, t))}
               onClick={() => choose(option)}
             >
               <span className="turn-arrow" aria-hidden="true">
                 {turnArrow(option)}
               </span>
               <span>
-                {turnWords(option)}
+                {turnWords(option, t.ride)}
                 <span className="turn-road">
-                  {roadName(option)}
-                  {option.surface === 'gravel' && ' · gravel'}
-                  {option.surface === 'unpaved' && ' · unpaved'}
+                  {roadName(option, t)}
+                  {option.surface === 'gravel' && ` · ${t.map.gravel}`}
+                  {option.surface === 'unpaved' && ` · ${t.map.unpaved}`}
                 </span>
               </span>
             </button>
@@ -430,26 +461,29 @@ function useRideKeys(ride: RideSession, switchView: (() => void) | null) {
 }
 
 /** What the current part of the workout is called. */
-export function segmentLabel(workout: Workout, segment: WorkoutSegment): string {
+export function segmentLabel(workout: Workout, segment: WorkoutSegment, t: Messages): string {
   const step = workout.steps[segment.stepIndex];
-  const of = step?.type === 'intervals' ? ` ${segment.repetition} of ${step.repeat}` : '';
+  const counted = (part: string) =>
+    step?.type === 'intervals'
+      ? t.ride.repetition(part, segment.repetition ?? 1, step.repeat)
+      : part;
   switch (segment.kind) {
     case 'warmup':
-      return 'Warm-up';
+      return t.builder.warmup;
     case 'cooldown':
-      return 'Cool-down';
+      return t.builder.cooldown;
     case 'on':
-      return `Interval${of}`;
+      return counted(t.ride.interval);
     case 'off':
-      return `Recovery${of}`;
+      return counted(t.ride.recovery);
     case 'free':
-      return 'Free ride';
+      return t.builder.stepNames.free;
     case 'maxEffort':
-      return 'All-out effort';
+      return t.builder.allOut;
     case 'ramp':
-      return 'Ramp';
+      return t.builder.ramp;
     case 'steady':
-      return 'Steady';
+      return t.builder.stepNames.steady;
   }
 }
 
@@ -460,6 +494,7 @@ function WorkoutPanel(props: {
   cadenceRpm: number | null;
   ftpW: number;
 }) {
+  const { t } = useI18n();
   const { workout, session } = props;
   const { state } = session;
   const segment = state.segment;
@@ -467,7 +502,7 @@ function WorkoutPanel(props: {
   const off = target !== null && props.powerW !== null ? Math.round(props.powerW - target) : null;
 
   return (
-    <section className="workout-panel" aria-label="Workout">
+    <section className="workout-panel" aria-label={t.ride.workoutPanel}>
       {state.cue && (
         <p className="cue" role="status" data-testid="workout-cue">
           {state.cue}
@@ -476,53 +511,57 @@ function WorkoutPanel(props: {
       <div className="workout-now">
         <div>
           <p className="workout-part" data-testid="workout-part">
-            {segment ? segmentLabel(workout, segment) : 'Workout complete. Keep riding, or finish.'}
+            {segment ? segmentLabel(workout, segment, t) : t.ride.workoutComplete}
           </p>
           <dl className="readings">
             <Reading
-              label="Target"
+              label={t.ride.target}
               unit={target === null ? '' : 'W'}
               testId="workout-target"
-              value={segment ? (target ?? 'Free') : null}
+              value={segment ? (target ?? t.ride.targetFree) : null}
             />
             <Reading
-              label="Remaining in part"
+              label={t.ride.remaining}
               unit=""
               testId="workout-remaining"
               value={segment ? clock(Math.ceil(state.segmentRemainingS)) : null}
             />
             <Reading
-              label="Next"
+              label={t.ride.next}
               unit={state.nextTargetW === null ? '' : 'W'}
-              value={state.next ? (state.nextTargetW ?? 'Free') : null}
+              value={state.next ? (state.nextTargetW ?? t.ride.targetFree) : null}
             />
             {state.cadenceRpm !== null && (
-              <Reading label="Cadence target" unit="rpm" value={state.cadenceRpm} />
+              <Reading label={t.ride.cadenceTarget} unit={t.units.rpm} value={state.cadenceRpm} />
             )}
           </dl>
           {off !== null && Math.abs(off) >= 10 && (
             <p className="meta" data-testid="workout-off-target">
-              {off > 0 ? `${off} W above target` : `${-off} W below target`}
+              {off > 0 ? t.ride.above(String(off)) : t.ride.below(String(-off))}
             </p>
           )}
         </div>
         <div className="workout-actions">
           <button type="button" onClick={session.skip} disabled={!segment}>
-            Next part
+            {t.ride.nextPart}
           </button>
           <button type="button" onClick={() => session.extend(EXTEND_S)} disabled={!segment}>
             +30 s
           </button>
-          <span className="bias" aria-label="Intensity">
+          <span className="bias" aria-label={t.ride.intensity}>
             <button
               type="button"
               onClick={() => session.adjustBias(-BIAS_STEP)}
-              aria-label="Easier"
+              aria-label={t.ride.easier}
             >
               −
             </button>
             <output data-testid="workout-bias">{Math.round(state.bias * 100)} %</output>
-            <button type="button" onClick={() => session.adjustBias(BIAS_STEP)} aria-label="Harder">
+            <button
+              type="button"
+              onClick={() => session.adjustBias(BIAS_STEP)}
+              aria-label={t.ride.harder}
+            >
               +
             </button>
           </span>
@@ -531,9 +570,9 @@ function WorkoutPanel(props: {
             aria-pressed={session.erg}
             onClick={session.toggleErg}
             disabled={!session.ergAvailable}
-            title={session.ergAvailable ? undefined : 'This trainer cannot hold a target power'}
+            title={session.ergAvailable ? undefined : t.ride.noErg}
           >
-            ERG {session.erg ? 'on' : 'off'}
+            {session.erg ? t.ride.ergOn : t.ride.ergOff}
           </button>
         </div>
       </div>
@@ -543,7 +582,7 @@ function WorkoutPanel(props: {
         ftpW={props.ftpW}
         elapsedS={state.elapsedS}
         actualW={session.actualW}
-        label={`${workout.name}: ${clock(state.elapsedS)} of ${clock(state.totalS)}`}
+        label={t.ride.progress(workout.name, clock(state.elapsedS), clock(state.totalS))}
       />
     </section>
   );

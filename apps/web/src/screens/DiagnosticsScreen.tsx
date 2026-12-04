@@ -9,6 +9,7 @@ import {
 import { useSensor } from '../devices/useSensor.ts';
 import type { SensorSession } from '../devices/useSensor.ts';
 import type { TrainerSession } from '../devices/useTrainer.ts';
+import { useI18n } from '../i18n/index.tsx';
 
 type Mode = 'simulation' | 'erg';
 
@@ -19,6 +20,7 @@ export function DiagnosticsScreen(props: {
   log: (message: string) => void;
   entries: readonly string[];
 }) {
+  const { t, f } = useI18n();
   const { session, heartRate, log, entries } = props;
   const powerMeter = useSensor('powerMeter', createPowerMeter, log);
   const [mode, setMode] = useState<Mode>('simulation');
@@ -49,46 +51,54 @@ export function DiagnosticsScreen(props: {
     <main>
       <header>
         <p>
-          <a href="#/">← Back</a>
+          <a href="#/">← {t.common.back}</a>
         </p>
-        <h1>Trainer diagnostics</h1>
-        <p>Check that a trainer connects, reports power and responds to resistance changes.</p>
+        <h1>{t.diagnostics.title}</h1>
+        <p>{t.diagnostics.intro}</p>
       </header>
 
       <BluetoothNotice />
 
       <section aria-labelledby="trainer-heading">
-        <h2 id="trainer-heading">Trainer</h2>
+        <h2 id="trainer-heading">{t.diagnostics.trainer}</h2>
         <TrainerPanel session={session} />
       </section>
 
       <section aria-labelledby="live-heading">
-        <h2 id="live-heading">Live values</h2>
+        <h2 id="live-heading">{t.diagnostics.live}</h2>
         <dl className="readings">
-          <Reading label="Power" unit="W" testId="power" value={measurement?.powerW} />
-          <Reading label="Cadence" unit="rpm" value={measurement?.cadenceRpm} />
+          <Reading label={t.ride.power} unit="W" testId="power" value={measurement?.powerW} />
+          <Reading label={t.ride.cadence} unit={t.units.rpm} value={measurement?.cadenceRpm} />
           <Reading
-            label="Heart rate"
-            unit="bpm"
+            label={t.ride.heartRate}
+            unit={t.units.bpm}
             value={heartRate.reading ?? measurement?.heartRateBpm}
           />
-          <Reading label="Trainer speed" unit="km/h" value={bikeData?.speedKph} digits={1} />
+          <Reading
+            label={t.diagnostics.trainerSpeed}
+            unit={f.speedUnit}
+            value={bikeData?.speedKph === undefined ? null : f.speed(bikeData.speedKph / 3.6)}
+          />
         </dl>
       </section>
 
       <section aria-labelledby="control-heading">
-        <h2 id="control-heading">Resistance control</h2>
+        <h2 id="control-heading">{t.diagnostics.control}</h2>
         {trainer && session.connection !== 'connecting' && (
           <p data-testid="capabilities">
-            Gradient simulation: {trainer.capabilities.simulation ? 'yes' : 'no'}. ERG mode:{' '}
-            {trainer.capabilities.erg ? 'yes' : 'no'}.
-            {range && ` Power range: ${range.minW} to ${range.maxW} W.`}
+            {t.diagnostics.capabilities(
+              trainer.capabilities.simulation ? t.common.yes : t.common.no,
+              trainer.capabilities.erg ? t.common.yes : t.common.no,
+            )}
+            {range && ` ${t.diagnostics.powerRange(String(range.minW), String(range.maxW))}`}
           </p>
         )}
         <fieldset disabled={!usable}>
-          <legend>Mode: {mode === 'simulation' ? 'gradient simulation' : 'ERG'}</legend>
+          <legend>
+            {t.diagnostics.mode(mode === 'simulation' ? t.diagnostics.simulation : 'ERG')}
+          </legend>
           <label>
-            Gradient: <output>{gradePercent.toFixed(1)} %</output>
+            {t.diagnostics.gradient}: <output>{f.number(gradePercent, 1)} %</output>
             <input
               type="range"
               min={-10}
@@ -97,11 +107,11 @@ export function DiagnosticsScreen(props: {
               value={gradePercent}
               onChange={(event) => applyGrade(event.target.valueAsNumber)}
               disabled={!trainer?.capabilities.simulation}
-              aria-label="Gradient in percent"
+              aria-label={t.diagnostics.gradientInPercent}
             />
           </label>
           <label>
-            Target power: <output>{targetPowerW} W</output>
+            {t.diagnostics.targetPower}: <output>{targetPowerW} W</output>
             <input
               type="range"
               min={Math.max(50, range?.minW ?? 50)}
@@ -110,21 +120,21 @@ export function DiagnosticsScreen(props: {
               value={targetPowerW}
               onChange={(event) => applyTargetPower(event.target.valueAsNumber)}
               disabled={!trainer?.capabilities.erg}
-              aria-label="Target power in watts"
+              aria-label={t.diagnostics.targetPowerInWatts}
             />
           </label>
         </fieldset>
       </section>
 
       <section aria-labelledby="sensors-heading">
-        <h2 id="sensors-heading">Other sensors</h2>
+        <h2 id="sensors-heading">{t.diagnostics.sensors}</h2>
         <SensorRow
-          label="Heart-rate strap"
+          label={t.diagnostics.heartRateStrap}
           session={heartRate}
-          value={heartRate.reading === null ? null : `${heartRate.reading} bpm`}
+          value={heartRate.reading === null ? null : `${heartRate.reading} ${t.units.bpm}`}
         />
         <SensorRow
-          label="Power meter"
+          label={t.diagnostics.powerMeter}
           session={powerMeter}
           value={
             powerMeter.reading === null
@@ -132,22 +142,20 @@ export function DiagnosticsScreen(props: {
               : `${powerMeter.reading.powerW} W` +
                 (powerMeter.reading.cadenceRpm === null
                   ? ''
-                  : `, ${powerMeter.reading.cadenceRpm.toFixed(0)} rpm`)
+                  : `, ${f.number(powerMeter.reading.cadenceRpm)} ${t.units.rpm}`)
           }
         />
       </section>
 
       <section aria-labelledby="raw-heading">
-        <h2 id="raw-heading">Raw trainer data</h2>
-        <pre>
-          {bikeData ? JSON.stringify(bikeData, null, 2) : 'No data from a Bluetooth trainer.'}
-        </pre>
+        <h2 id="raw-heading">{t.diagnostics.raw}</h2>
+        <pre>{bikeData ? JSON.stringify(bikeData, null, 2) : t.diagnostics.noRaw}</pre>
       </section>
 
       <section aria-labelledby="log-heading">
-        <h2 id="log-heading">Log</h2>
+        <h2 id="log-heading">{t.diagnostics.log}</h2>
         {entries.length === 0 ? (
-          <p>Nothing yet.</p>
+          <p>{t.diagnostics.logEmpty}</p>
         ) : (
           <ol className="log" data-testid="log">
             {entries.map((entry, index) => (

@@ -4,32 +4,23 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client.ts';
 import { WorkoutGraph } from '../components/WorkoutGraph.tsx';
 import { clock } from '../format.ts';
+import { useI18n } from '../i18n/index.tsx';
 
-export const FOCUS_LABELS: Record<WorkoutFocus, string> = {
-  recovery: 'Recovery',
-  endurance: 'Endurance',
-  tempo: 'Tempo',
-  'sweet-spot': 'Sweet spot',
-  threshold: 'Threshold',
-  vo2max: 'VO2 max',
-  anaerobic: 'Anaerobic and sprints',
-  test: 'Fitness test',
-};
-
-const LENGTHS: Record<string, { label: string; min?: number; max?: number }> = {
-  any: { label: 'Any length' },
-  short: { label: 'Up to 30 minutes', max: 1800 },
-  hour: { label: '30 to 60 minutes', min: 1800, max: 3600 },
-  long: { label: '60 to 90 minutes', min: 3600, max: 5400 },
-  longer: { label: 'Over 90 minutes', min: 5400 },
-};
+const LENGTHS = {
+  any: {},
+  short: { max: 1800 },
+  hour: { min: 1800, max: 3600 },
+  long: { min: 3600, max: 5400 },
+  longer: { min: 5400 },
+} satisfies Record<string, { min?: number; max?: number }>;
+type Length = keyof typeof LENGTHS;
 
 const PAGE = 20;
 
 interface Filters {
   text: string;
   focus: WorkoutFocus | '';
-  length: string;
+  length: Length;
   sort: LibrarySort;
 }
 
@@ -37,14 +28,12 @@ function query(filters: Filters, offset: number): string {
   const params = new URLSearchParams({ sort: filters.sort, limit: String(PAGE) });
   if (filters.text.trim()) params.set('q', filters.text.trim());
   if (filters.focus) params.set('focus', filters.focus);
-  const { min, max } = LENGTHS[filters.length] ?? {};
+  const { min, max }: { min?: number; max?: number } = LENGTHS[filters.length];
   if (min !== undefined) params.set('minDurationS', String(min));
   if (max !== undefined) params.set('maxDurationS', String(max));
   if (offset > 0) params.set('offset', String(offset));
   return params.toString();
 }
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Public workouts on this server, and a workout someone shared by link. */
 export function LibraryScreen(props: {
@@ -56,6 +45,7 @@ export function LibraryScreen(props: {
   /** Called after a ❤ changes, so the home screen's list of saved workouts is read again. */
   onSavedChanged: () => void;
 }) {
+  const { t, errorText } = useI18n();
   const [filters, setFilters] = useState<Filters>({
     text: '',
     focus: '',
@@ -72,12 +62,12 @@ export function LibraryScreen(props: {
     setError(null);
     api<LibraryPage>('GET', `/library?${query(filters, 0)}`).then(
       (result) => !cancelled && setPage(result),
-      (e: unknown) => !cancelled && setError(message(e)),
+      (e: unknown) => !cancelled && setError(errorText(e)),
     );
     return () => {
       cancelled = true;
     };
-  }, [filters]);
+  }, [filters, errorText]);
 
   useEffect(() => {
     if (!props.sharedId) {
@@ -86,15 +76,15 @@ export function LibraryScreen(props: {
     }
     api<WorkoutEntry>('GET', `/workouts/${encodeURIComponent(props.sharedId)}`).then(
       setShared,
-      (e: unknown) => setError(message(e)),
+      (e: unknown) => setError(errorText(e)),
     );
-  }, [props.sharedId]);
+  }, [props.sharedId, errorText]);
 
   const more = () => {
     if (!page) return;
     api<LibraryPage>('GET', `/library?${query(filters, page.entries.length)}`).then(
       (next) => setPage({ total: next.total, entries: [...page.entries, ...next.entries] }),
-      (e: unknown) => setError(message(e)),
+      (e: unknown) => setError(errorText(e)),
     );
   };
 
@@ -121,7 +111,7 @@ export function LibraryScreen(props: {
         });
         props.onSavedChanged();
       },
-      (e: unknown) => setError(message(e)),
+      (e: unknown) => setError(errorText(e)),
     );
   };
 
@@ -144,11 +134,11 @@ export function LibraryScreen(props: {
   return (
     <main>
       <header>
-        <h1>Workout library</h1>
+        <h1>{t.library.title}</h1>
         <p>
-          Workouts others on this server made public.{' '}
+          {t.library.intro}{' '}
           <button type="button" className="link" onClick={props.onBack}>
-            Back to riding
+            {t.common.backToRiding}
           </button>
         </p>
       </header>
@@ -161,7 +151,7 @@ export function LibraryScreen(props: {
 
       {shared && (
         <section aria-labelledby="shared-heading">
-          <h2 id="shared-heading">Shared with you</h2>
+          <h2 id="shared-heading">{t.library.sharedWithYou}</h2>
           <ul className="library">{card(shared)}</ul>
         </section>
       )}
@@ -170,58 +160,60 @@ export function LibraryScreen(props: {
         <form
           className="library-search"
           role="search"
-          aria-label="Search the library"
+          aria-label={t.library.searchLabel}
           onSubmit={search}
         >
           <label>
-            Search
+            {t.library.search}
             <input
               type="search"
               value={draft}
-              placeholder="Name, tag or author"
+              placeholder={t.library.searchHint}
               onChange={(event) => setDraft(event.target.value)}
             />
           </label>
-          <button type="submit">Search</button>
+          <button type="submit">{t.library.search}</button>
           <label>
-            Focus
+            {t.library.focus}
             <select
               value={filters.focus}
               onChange={(event) =>
                 setFilters((f) => ({ ...f, focus: event.target.value as WorkoutFocus | '' }))
               }
             >
-              <option value="">Any focus</option>
+              <option value="">{t.library.anyFocus}</option>
               {WORKOUT_FOCUSES.map((focus) => (
                 <option key={focus} value={focus}>
-                  {FOCUS_LABELS[focus]}
+                  {t.library.focuses[focus]}
                 </option>
               ))}
             </select>
           </label>
           <label>
-            Length
+            {t.library.length}
             <select
               value={filters.length}
-              onChange={(event) => setFilters((f) => ({ ...f, length: event.target.value }))}
+              onChange={(event) =>
+                setFilters((f) => ({ ...f, length: event.target.value as Length }))
+              }
             >
-              {Object.entries(LENGTHS).map(([key, { label }]) => (
+              {(Object.keys(LENGTHS) as Length[]).map((key) => (
                 <option key={key} value={key}>
-                  {label}
+                  {t.library.lengths[key]}
                 </option>
               ))}
             </select>
           </label>
           <label>
-            Sort
+            {t.library.sort}
             <select
               value={filters.sort}
               onChange={(event) =>
                 setFilters((f) => ({ ...f, sort: event.target.value as LibrarySort }))
               }
             >
-              <option value="saves">Most saved</option>
-              <option value="new">Newest</option>
+              <option value="saves">{t.library.mostSaved}</option>
+              <option value="new">{t.library.newest}</option>
             </select>
           </label>
         </form>
@@ -230,21 +222,15 @@ export function LibraryScreen(props: {
       {page && (
         <section aria-labelledby="results-heading">
           <h2 id="results-heading" data-testid="library-count">
-            {page.total === 0
-              ? 'No workouts found'
-              : `${page.total} workout${page.total === 1 ? '' : 's'}`}
+            {page.total === 0 ? t.library.noneFound : t.library.found(page.total)}
           </h2>
-          {page.total === 0 && (
-            <p className="meta">
-              Make one of your workouts public in the builder to share it here.
-            </p>
-          )}
-          <ul className="library" aria-label="Library">
+          {page.total === 0 && <p className="meta">{t.library.shareHint}</p>}
+          <ul className="library" aria-label={t.library.results}>
             {page.entries.map(card)}
           </ul>
           {page.entries.length < page.total && (
             <button type="button" onClick={more}>
-              Show more
+              {t.library.more}
             </button>
           )}
         </section>
@@ -260,14 +246,15 @@ function LibraryCard(props: {
   onRide: () => void;
   onCopy: () => void;
 }) {
+  const { t, f } = useI18n();
   const { entry } = props;
   const { workout } = entry;
   return (
     <li className="library-card">
       <h3>{workout.name}</h3>
       <p className="route-stats">
-        by {entry.owner} · {clock(entry.durationS)} · load {Math.round(entry.load)} ·{' '}
-        {FOCUS_LABELS[entry.focus]}
+        {t.library.by(entry.owner)} · {clock(entry.durationS)} ·{' '}
+        {t.common.load(f.number(entry.load))} · {t.library.focuses[entry.focus]}
         {workout.tags.length > 0 && ` · ${workout.tags.join(', ')}`}
       </p>
       <WorkoutGraph
@@ -275,26 +262,34 @@ function LibraryCard(props: {
         powerUnit={workout.powerUnit}
         ftpW={props.ftpW}
         height="small"
-        label={`Graph of ${workout.name}`}
+        label={t.common.graphOf(workout.name)}
       />
       {workout.description && <p>{workout.description}</p>}
       <div className="actions">
         <button type="button" className="primary" onClick={props.onRide}>
-          Ride this
+          {t.library.rideThis}
         </button>
         {!entry.mine && (
           <button
             type="button"
             aria-pressed={entry.saved}
-            aria-label={`${entry.saved ? 'Saved' : 'Save'} ${workout.name}, ${entry.saves} ${entry.saves === 1 ? 'save' : 'saves'}`}
+            aria-label={
+              entry.saved
+                ? t.library.savedLabel(workout.name, entry.saves)
+                : t.library.saveLabel(workout.name, entry.saves)
+            }
             onClick={props.onSave}
           >
             {entry.saved ? '❤' : '♡'} {entry.saves}
           </button>
         )}
-        {entry.mine && <span className="meta">Yours · ❤ {entry.saves}</span>}
+        {entry.mine && (
+          <span className="meta">
+            {t.library.yours} · ❤ {entry.saves}
+          </span>
+        )}
         <button type="button" onClick={props.onCopy}>
-          Copy and edit
+          {t.common.copyAndEdit}
         </button>
       </div>
     </li>

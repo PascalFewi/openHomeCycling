@@ -29,14 +29,15 @@ function keep(settings: Settings): void {
 /**
  * The rider's settings. Always kept in this browser. Signed in, the account's settings win
  * when the rider signs in, unless the account has none yet, in which case it gets this
- * browser's; after that every change is sent to the server.
+ * browser's; after that every change is sent to the server. The third value is why the last
+ * change did not reach the server, or null.
  */
 export function useSettings(
   account: AccountState,
-): [Settings, (change: Partial<Settings>) => void, string | null] {
+): [Settings, (change: Partial<Settings>) => void, unknown] {
   const [settings, setSettings] = useState(load);
   const latest = useRef(settings);
-  const [syncError, setSyncError] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<unknown>(null);
   const signedInAs = account.status === 'signed-in' ? account.me.user.id : null;
   const syncedFor = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -46,10 +47,7 @@ export function useSettings(
     timer.current = setTimeout(() => {
       api('PUT', '/me/settings', next).then(
         () => setSyncError(null),
-        (error: unknown) =>
-          setSyncError(
-            `Settings are saved in this browser but not in your account: ${error instanceof Error ? error.message : String(error)}`,
-          ),
+        (error: unknown) => setSyncError(error),
       );
     }, SYNC_DELAY_MS);
   }, []);

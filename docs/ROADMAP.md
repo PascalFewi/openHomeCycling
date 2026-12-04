@@ -182,7 +182,7 @@ Risks:
 Goal: something a stranger can install and enjoy.
 
 1. Pseudo-3D ride view (`MAP-8`): pitched camera following the rider over 3D terrain with aerial imagery, as an alternative to the flat map. Status: built. The camera aims at the road height from the app's own data, so it stays level on bridges; in a tunnel it follows on the mountain above. Known limits: buildings and trees are flat, and the drawn road dips into the gorge under a bridge, because the terrain has no bridges. Still to test on a mid-range laptop and a tablet (step 6).
-2. Translations: English, German, French, Italian (`UI-4`), and imperial units as a setting (moved here from M5, `ACC-2`).
+2. Translations: English, German, French, Italian (`UI-4`), and imperial units as a setting (moved here from M5, `ACC-2`). Status: built. Each language is one typed file in `apps/web/src/i18n`, so a missing text is a compile error; no library. The browser's language is used until the rider picks another. Messages from the server and the import packages are recognised by their English text and translated in the app. The diagnostics log stays English because it goes into bug reports. The translations have not been read by native speakers of French and Italian yet.
 3. Installable PWA with offline support for the app shell and cached routes.
 4. Onboarding: profile, pairing, first ride in three screens.
 5. Accessibility and keyboard control for every ride action.

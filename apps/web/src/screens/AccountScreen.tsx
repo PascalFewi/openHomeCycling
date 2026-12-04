@@ -1,20 +1,20 @@
 import type { Invite, Me, SignupMode, User, UserList } from '@ohc/server/api';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client.ts';
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+import { useI18n } from '../i18n/index.tsx';
 
 /** The signed-in rider's account, and for the admin, who may join and who has. */
 export function AccountScreen({ me, onBack }: { me: Me; onBack: () => void }) {
+  const { t } = useI18n();
   return (
     <main>
       <header>
-        <h1>Account</h1>
+        <h1>{t.account.title}</h1>
         <p>
-          Signed in as <strong>{me.user.username}</strong>
-          {me.user.role === 'admin' && ' (admin)'}.{' '}
+          {t.account.signedInAs} <strong>{me.user.username}</strong>
+          {me.user.role === 'admin' && ` (${t.common.admin})`}.{' '}
           <button type="button" className="link" onClick={onBack}>
-            Back to riding
+            {t.common.backToRiding}
           </button>
         </p>
       </header>
@@ -25,6 +25,7 @@ export function AccountScreen({ me, onBack }: { me: Me; onBack: () => void }) {
 }
 
 function PasswordForm() {
+  const { t, errorText } = useI18n();
   const [current, setCurrent] = useState('');
   const [password, setPassword] = useState('');
   const [status, setStatus] = useState<string | null>(null);
@@ -36,19 +37,19 @@ function PasswordForm() {
       await api('PUT', '/me/password', { current, password });
       setCurrent('');
       setPassword('');
-      setStatus('Password changed. You have been signed out everywhere else.');
+      setStatus(t.account.passwordChanged);
     } catch (error) {
-      setStatus(message(error));
+      setStatus(errorText(error));
     }
   };
 
   return (
     <section aria-labelledby="password-heading">
-      <h2 id="password-heading">Change password</h2>
+      <h2 id="password-heading">{t.account.changePassword}</h2>
       <form className="sign-in" onSubmit={(event) => void submit(event)}>
         <input type="text" name="username" autoComplete="username" hidden readOnly />
         <label>
-          Current password
+          {t.account.currentPassword}
           <input
             type="password"
             autoComplete="current-password"
@@ -58,7 +59,7 @@ function PasswordForm() {
           />
         </label>
         <label>
-          New password
+          {t.account.newPassword}
           <input
             type="password"
             autoComplete="new-password"
@@ -68,7 +69,7 @@ function PasswordForm() {
             onChange={(event) => setPassword(event.target.value)}
           />
         </label>
-        <button type="submit">Change password</button>
+        <button type="submit">{t.account.changePassword}</button>
       </form>
       {status && <p role="status">{status}</p>}
     </section>
@@ -76,19 +77,20 @@ function PasswordForm() {
 }
 
 function AdminPanel({ me }: { me: User }) {
+  const { t, f, errorText } = useI18n();
   const [list, setList] = useState<UserList | null>(null);
   const [invite, setInvite] = useState<Invite | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(() => {
-    api<UserList>('GET', '/admin/users').then(setList, (e: unknown) => setError(message(e)));
-  }, []);
+    api<UserList>('GET', '/admin/users').then(setList, (e: unknown) => setError(errorText(e)));
+  }, [errorText]);
   useEffect(refresh, [refresh]);
 
   const run = (work: Promise<unknown>) => {
     setError(null);
-    work.then(refresh, (e: unknown) => setError(message(e)));
+    work.then(refresh, (e: unknown) => setError(errorText(e)));
   };
 
   if (!list) return error ? <p className="notice">{error}</p> : null;
@@ -99,13 +101,13 @@ function AdminPanel({ me }: { me: User }) {
   return (
     <>
       <section aria-labelledby="signup-heading">
-        <h2 id="signup-heading">Who can join</h2>
+        <h2 id="signup-heading">{t.account.whoCanJoin}</h2>
         <fieldset className="inline">
-          <legend className="visually-hidden">Who can create an account</legend>
+          <legend className="visually-hidden">{t.account.whoCanCreate}</legend>
           {(
             [
-              ['invite', 'Only people with an invite link'],
-              ['open', 'Anyone who can reach this server'],
+              ['invite', t.account.inviteOnly],
+              ['open', t.account.open],
             ] as [SignupMode, string][]
           ).map(([mode, label]) => (
             <label key={mode}>
@@ -123,49 +125,46 @@ function AdminPanel({ me }: { me: User }) {
             </label>
           ))}
         </fieldset>
-        <p className="meta">
-          If this server can be reached from the internet, keep it to invite links.
-        </p>
+        <p className="meta">{t.account.openHint}</p>
         <button
           type="button"
           onClick={() => {
             setError(null);
             api<Invite>('POST', '/admin/invites').then(setInvite, (e: unknown) =>
-              setError(message(e)),
+              setError(errorText(e)),
             );
           }}
         >
-          Create an invite link
+          {t.account.createInvite}
         </button>
         {inviteLink && invite && (
           <p role="status">
-            Send this link to one person. It works once, until{' '}
-            {new Date(invite.expiresAt).toLocaleDateString()}:{' '}
+            {t.account.inviteHint(f.date(new Date(invite.expiresAt)))}{' '}
             <input
               readOnly
-              aria-label="Invite link"
+              aria-label={t.account.inviteLink}
               className="invite-link"
               value={inviteLink}
               onFocus={(event) => event.target.select()}
             />{' '}
             <button type="button" onClick={() => void navigator.clipboard?.writeText(inviteLink)}>
-              Copy
+              {t.account.copy}
             </button>
           </p>
         )}
       </section>
 
       <section aria-labelledby="users-heading">
-        <h2 id="users-heading">Accounts</h2>
-        <ul className="history" aria-label="Accounts">
+        <h2 id="users-heading">{t.account.accounts}</h2>
+        <ul className="history" aria-label={t.account.accounts}>
           {list.users.map((user) => (
             <li key={user.id}>
               <span>
                 <strong>{user.username}</strong>
                 <span className="route-stats">
                   {' '}
-                  {user.role === 'admin' ? 'admin' : 'member'} · since{' '}
-                  {new Date(user.createdAt).toLocaleDateString()}
+                  {user.role === 'admin' ? t.common.admin : t.common.member} ·{' '}
+                  {t.account.since(f.date(new Date(user.createdAt)))}
                 </span>
               </span>
               {user.id !== me.id && (
@@ -179,15 +178,15 @@ function AdminPanel({ me }: { me: User }) {
                           run(api('DELETE', `/admin/users/${encodeURIComponent(user.username)}`));
                         }}
                       >
-                        Yes, delete {user.username} and everything they made
+                        {t.account.confirmDelete(user.username)}
                       </button>
                       <button type="button" onClick={() => setConfirm(null)}>
-                        Keep
+                        {t.account.keep}
                       </button>
                     </>
                   ) : (
                     <button type="button" className="link" onClick={() => setConfirm(user.id)}>
-                      Delete
+                      {t.common.delete}
                     </button>
                   )}
                 </span>
@@ -196,7 +195,7 @@ function AdminPanel({ me }: { me: User }) {
           ))}
         </ul>
         <p className="meta">
-          Forgotten passwords are reset on the server:{' '}
+          {t.account.forgotten}{' '}
           <code>docker exec openhomecycling node server.js reset-password USERNAME</code>
         </p>
       </section>

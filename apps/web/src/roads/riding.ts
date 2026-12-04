@@ -10,6 +10,7 @@ import {
   type RouteFile,
   wgs84ToLv95,
 } from '@ohc/geo';
+import type { Messages } from '../i18n/index.tsx';
 
 /** Where a free ride starts: a point on a road and which way along it. */
 export interface FreeRideStart {
@@ -19,17 +20,21 @@ export interface FreeRideStart {
   label: string;
 }
 
-/** Places to start from without clicking the map. */
-export const PLACES: readonly { name: string; lat: number; lon: number }[] = [
-  { name: 'Zürich, Bellevue', lat: 47.36703, lon: 8.54542 },
-  { name: 'Bern, Bundesplatz', lat: 46.94701, lon: 7.44401 },
-  { name: 'Lausanne, Ouchy', lat: 46.50686, lon: 6.62668 },
-  { name: 'Luzern, Schwanenplatz', lat: 47.05231, lon: 8.30916 },
-  { name: 'Linthal, foot of the Klausenpass', lat: 46.91983, lon: 8.99706 },
-  { name: 'Urnerboden, on the Klausenpass', lat: 46.88809, lon: 8.90178 },
-  { name: 'Gletsch, foot of the Furka', lat: 46.56253, lon: 8.36123 },
-  { name: 'Andermatt', lat: 46.63469, lon: 8.59406 },
-  { name: 'Lugano, Piazza della Riforma', lat: 46.00463, lon: 8.95197 },
+/** Places to start from without clicking the map. Their names are in the messages. */
+export const PLACES: readonly {
+  id: keyof Messages['map']['placeNames'];
+  lat: number;
+  lon: number;
+}[] = [
+  { id: 'zurich', lat: 47.36703, lon: 8.54542 },
+  { id: 'bern', lat: 46.94701, lon: 7.44401 },
+  { id: 'lausanne', lat: 46.50686, lon: 6.62668 },
+  { id: 'luzern', lat: 47.05231, lon: 8.30916 },
+  { id: 'linthal', lat: 46.91983, lon: 8.99706 },
+  { id: 'urnerboden', lat: 46.88809, lon: 8.90178 },
+  { id: 'gletsch', lat: 46.56253, lon: 8.36123 },
+  { id: 'andermatt', lat: 46.63469, lon: 8.59406 },
+  { id: 'lugano', lat: 46.00463, lon: 8.95197 },
 ];
 
 /** How far from a click a road is looked for. */
@@ -66,37 +71,27 @@ export async function snapToRoad(
 }
 
 /** A road's name, or what kind of road it is. */
-export function roadName(edge: Pick<RoadEdge, 'name' | 'roadClass'>): string {
+export function roadName(edge: Pick<RoadEdge, 'name' | 'roadClass'>, t: Messages): string {
+  const { roads } = t.map;
   if (edge.name) return edge.name;
   switch (edge.roadClass) {
     case 'track':
-      return 'a farm track';
+      return roads.track;
     case 'path':
     case 'footway':
-      return 'a path';
+      return roads.path;
     case 'cycleway':
-      return 'a cycle path';
+      return roads.cycleway;
     case 'service':
-      return 'an access road';
+      return roads.service;
     default:
-      return 'an unnamed road';
+      return roads.unnamed;
   }
 }
 
-const COMPASS = [
-  'north',
-  'north-east',
-  'east',
-  'south-east',
-  'south',
-  'south-west',
-  'west',
-  'north-west',
-];
-
 /** The compass direction of a bearing in degrees. */
-export function compass(bearingDeg: number): string {
-  return COMPASS[Math.round((((bearingDeg % 360) + 360) % 360) / 45) % 8]!;
+export function compass(bearingDeg: number, t: Messages): string {
+  return t.map.compass[Math.round((((bearingDeg % 360) + 360) % 360) / 45) % 8]!;
 }
 
 /** Bearing of travel at a road point, riding towards the edge's end node or its start node. */

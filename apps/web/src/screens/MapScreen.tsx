@@ -11,7 +11,7 @@ import {
   totalAscent,
 } from '@ohc/geo';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { km } from '../format.ts';
+import { useI18n } from '../i18n/index.tsx';
 import { type MapMarker, SwissMap } from '../map/SwissMap.tsx';
 import { loadRoadDataset, type RoadDataset } from '../roads/dataset.ts';
 import {
@@ -23,8 +23,6 @@ import {
   routeFileFromPath,
   snapToRoad,
 } from '../roads/riding.ts';
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** Where a road point is on the map: distance 0 of a path starting there. */
 function pointLatLon(point: RoadPoint): LatLon {
@@ -40,6 +38,7 @@ export function MapScreen(props: {
   onRoute: (file: RouteFile) => Promise<void>;
   onBack: () => void;
 }) {
+  const { t } = useI18n();
   const [dataset, setDataset] = useState<RoadDataset | null | 'loading'>('loading');
   useEffect(() => {
     let cancelled = false;
@@ -49,15 +48,14 @@ export function MapScreen(props: {
     };
   }, []);
 
-  const title = props.mode === 'free' ? 'Ride anywhere' : 'Plan a route';
+  const title = props.mode === 'free' ? t.map.anywhere : t.map.plan;
   return (
     <main className="map-screen">
       <h1>{title}</h1>
-      {dataset === 'loading' && <p role="status">Opening the road map of Switzerland…</p>}
+      {dataset === 'loading' && <p role="status">{t.map.opening}</p>}
       {dataset === null && (
         <p className="notice" role="alert">
-          Free riding and route planning need the road dataset, which this copy of the app does not
-          have. The person running it can add it as described in the self-hosting guide.
+          {t.map.noDataset}
         </p>
       )}
       {dataset && dataset !== 'loading' && props.mode === 'free' && (
@@ -68,13 +66,13 @@ export function MapScreen(props: {
       )}
       <p>
         <button type="button" onClick={props.onBack}>
-          Back
+          {t.common.back}
         </button>
       </p>
       {dataset && dataset !== 'loading' && (
         <p className="attribution">
           {dataset.attribution.join(' · ')}
-          {dataset.built && ` · Road data of ${dataset.built}`}
+          {dataset.built && ` · ${t.map.dataOf(dataset.built)}`}
         </p>
       )}
     </main>
@@ -83,6 +81,7 @@ export function MapScreen(props: {
 
 /** Snap clicks and place buttons to the nearest road, reporting progress and misses. */
 function useSnap(dataset: RoadDataset) {
+  const { t, errorText } = useI18n();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const snap = async (lat: number, lon: number, place: boolean): Promise<RoadPoint | null> => {
@@ -90,10 +89,10 @@ function useSnap(dataset: RoadDataset) {
     setProblem(null);
     try {
       const point = await snapToRoad(dataset.network, lat, lon, place);
-      if (!point) setProblem('There is no road for bicycles near there. Try closer to a road.');
+      if (!point) setProblem(t.map.noRoad);
       return point;
     } catch (error) {
-      setProblem(`The roads could not be loaded: ${message(error)}`);
+      setProblem(t.map.roadsFailed(errorText(error)));
       return null;
     } finally {
       setBusy(false);
@@ -103,16 +102,17 @@ function useSnap(dataset: RoadDataset) {
 }
 
 function Places(props: { onPick: (place: (typeof PLACES)[number]) => void; disabled: boolean }) {
+  const { t } = useI18n();
   return (
-    <div className="places" role="group" aria-label="Places">
+    <div className="places" role="group" aria-label={t.map.places}>
       {PLACES.map((place) => (
         <button
-          key={place.name}
+          key={place.id}
           type="button"
           disabled={props.disabled}
           onClick={() => props.onPick(place)}
         >
-          {place.name}
+          {t.map.placeNames[place.id]}
         </button>
       ))}
     </div>
@@ -123,6 +123,7 @@ function FreeStartPicker(props: {
   dataset: RoadDataset;
   onChoose: (start: FreeRideStart) => void;
 }) {
+  const { t } = useI18n();
   const { busy, problem, snap } = useSnap(props.dataset);
   const [start, setStart] = useState<{ point: RoadPoint; place: string | null } | null>(null);
   const [forward, setForward] = useState(true);
@@ -135,11 +136,11 @@ function FreeStartPicker(props: {
   };
 
   const markers = useMemo<MapMarker[]>(
-    () => (start ? [{ ...pointLatLon(start.point), kind: 'start', label: 'Start' }] : []),
-    [start],
+    () => (start ? [{ ...pointLatLon(start.point), kind: 'start', label: t.common.start }] : []),
+    [start, t],
   );
 
-  const name = start ? roadName(start.point.edge) : '';
+  const name = start ? roadName(start.point.edge, t) : '';
   // "Free ride from Linthal" for a place; the road's name for a click on the map.
   const label = start ? (start.place?.split(',')[0] ?? name) : '';
   const directions = start
@@ -148,30 +149,30 @@ function FreeStartPicker(props: {
 
   return (
     <>
-      <p>
-        Click a road on the map, or start at one of these places. While riding you choose the way at
-        every junction; without a choice you go straight on.
-      </p>
-      <Places disabled={busy} onPick={(place) => void pick(place.lat, place.lon, place.name)} />
+      <p>{t.map.freeIntro}</p>
+      <Places
+        disabled={busy}
+        onPick={(place) => void pick(place.lat, place.lon, t.map.placeNames[place.id])}
+      />
       <SwissMap
         onPick={(p) => void pick(p.lat, p.lon, null)}
         markers={markers}
         fit={markers.length ? markers : undefined}
-        label="Map: click a road to start there"
+        label={t.map.freeLabel}
       />
-      {busy && <p role="status">Finding the nearest road…</p>}
+      {busy && <p role="status">{t.map.finding}</p>}
       {problem && <p role="alert">{problem}</p>}
       {start && (
-        <section className="start-choice" aria-label="Start">
+        <section className="start-choice" aria-label={t.common.start}>
           <p data-testid="free-start">
-            Start on <strong>{name}</strong>
-            {start.place && ` near ${start.place}`}
-            {start.point.edge.surface === 'gravel' && ' (gravel)'}
-            {start.point.edge.surface === 'unpaved' && ' (unpaved)'}
+            {t.map.startOn} <strong>{name}</strong>
+            {start.place && ` ${t.map.near(start.place)}`}
+            {start.point.edge.surface === 'gravel' && ` (${t.map.gravel})`}
+            {start.point.edge.surface === 'unpaved' && ` (${t.map.unpaved})`}
           </p>
           {directions.length > 1 && (
             <fieldset className="inline">
-              <legend>Heading</legend>
+              <legend>{t.map.heading}</legend>
               {directions.map((f) => (
                 <label key={String(f)}>
                   <input
@@ -180,7 +181,7 @@ function FreeStartPicker(props: {
                     checked={forward === f}
                     onChange={() => setForward(f)}
                   />
-                  {compass(headingAt(start.point, f))}
+                  {compass(headingAt(start.point, f), t)}
                 </label>
               ))}
             </fieldset>
@@ -190,7 +191,7 @@ function FreeStartPicker(props: {
             className="primary"
             onClick={() => props.onChoose({ point: start.point, forward, label })}
           >
-            Start here
+            {t.map.startHere}
           </button>
         </section>
       )}
@@ -199,6 +200,7 @@ function FreeStartPicker(props: {
 }
 
 function RoutePlanner(props: { dataset: RoadDataset; onSave: (file: RouteFile) => Promise<void> }) {
+  const { t, f, errorText } = useI18n();
   const { busy, problem, snap } = useSnap(props.dataset);
   const [from, setFrom] = useState<{ point: RoadPoint; label: string } | null>(null);
   const [to, setTo] = useState<{ point: RoadPoint; label: string } | null>(null);
@@ -215,7 +217,7 @@ function RoutePlanner(props: { dataset: RoadDataset; onSave: (file: RouteFile) =
   const pick = async (lat: number, lon: number, place: string | null) => {
     const point = await snap(lat, lon, place !== null);
     if (!point) return;
-    const label = place?.split(',')[0] ?? roadName(point.edge);
+    const label = place?.split(',')[0] ?? roadName(point.edge, t);
     setResult(null);
     // The first pick is the start; every later one moves the destination.
     if (!from) setFrom({ point, label });
@@ -238,11 +240,11 @@ function RoutePlanner(props: { dataset: RoadDataset; onSave: (file: RouteFile) =
         onProgress: (tiles) => setPlanning(tiles),
       });
       setResult(path);
-      setName(`${from.label} to ${to.label}`);
+      setName(t.map.routeName(from.label, to.label));
     } catch (error) {
       if (controller.signal.aborted) return;
       setPlanProblem(
-        error instanceof RouteNotFoundError ? error.message : `Planning failed: ${message(error)}`,
+        error instanceof RouteNotFoundError ? errorText(error) : t.map.planFailed(errorText(error)),
       );
     } finally {
       if (abort.current === controller) setPlanning(null);
@@ -261,45 +263,45 @@ function RoutePlanner(props: { dataset: RoadDataset; onSave: (file: RouteFile) =
   const line = useMemo(() => (result ? result.line(0, result.plannedM) : []), [result]);
   const markers = useMemo<MapMarker[]>(() => {
     const list: MapMarker[] = [];
-    if (from) list.push({ ...pointLatLon(from.point), kind: 'start', label: 'Start' });
-    if (to) list.push({ ...pointLatLon(to.point), kind: 'end', label: 'Destination' });
+    if (from) list.push({ ...pointLatLon(from.point), kind: 'start', label: t.common.start });
+    if (to) list.push({ ...pointLatLon(to.point), kind: 'end', label: t.map.destination });
     return list;
-  }, [from, to]);
+  }, [from, to, t]);
 
   const save = async () => {
     if (!result) return;
     setSaving(true);
     try {
       await props.onSave(
-        routeFileFromPath(result, name.trim() || 'Planned route', props.dataset.attribution),
+        routeFileFromPath(result, name.trim() || t.map.defaultName, props.dataset.attribution),
       );
     } catch (error) {
-      setPlanProblem(`The route could not be saved: ${message(error)}`);
+      setPlanProblem(t.map.saveFailed(errorText(error)));
       setSaving(false);
     }
   };
 
   return (
     <>
-      <p>
-        Click where the route starts, then where it ends, or use the places below. Click again to
-        move the destination.
-      </p>
-      <Places disabled={busy} onPick={(place) => void pick(place.lat, place.lon, place.name)} />
+      <p>{t.map.planIntro}</p>
+      <Places
+        disabled={busy}
+        onPick={(place) => void pick(place.lat, place.lon, t.map.placeNames[place.id])}
+      />
       <SwissMap
         onPick={(p) => void pick(p.lat, p.lon, null)}
         markers={markers}
         line={line}
         fit={line.length ? line : markers.length ? markers : undefined}
-        label="Map: click the start and the destination"
+        label={t.map.planLabel}
       />
-      {busy && <p role="status">Finding the nearest road…</p>}
+      {busy && <p role="status">{t.map.finding}</p>}
       {problem && <p role="alert">{problem}</p>}
       <dl className="plan-ends">
-        <dt>From</dt>
-        <dd data-testid="plan-from">{from?.label ?? 'Not chosen yet'}</dd>
-        <dt>To</dt>
-        <dd data-testid="plan-to">{to?.label ?? 'Not chosen yet'}</dd>
+        <dt>{t.map.from}</dt>
+        <dd data-testid="plan-from">{from?.label ?? t.map.notChosen}</dd>
+        <dt>{t.map.to}</dt>
+        <dd data-testid="plan-to">{to?.label ?? t.map.notChosen}</dd>
       </dl>
       {from && (
         <p>
@@ -312,12 +314,12 @@ function RoutePlanner(props: { dataset: RoadDataset; onSave: (file: RouteFile) =
               setResult(null);
             }}
           >
-            Start over
+            {t.map.startOver}
           </button>
         </p>
       )}
       <fieldset className="inline">
-        <legend>Route</legend>
+        <legend>{t.map.route}</legend>
         <label>
           <input
             type="radio"
@@ -325,7 +327,7 @@ function RoutePlanner(props: { dataset: RoadDataset; onSave: (file: RouteFile) =
             checked={goal === 'shortest'}
             onChange={() => setGoal('shortest')}
           />
-          Shortest
+          {t.map.shortest}
         </label>
         <label>
           <input
@@ -334,7 +336,7 @@ function RoutePlanner(props: { dataset: RoadDataset; onSave: (file: RouteFile) =
             checked={goal === 'least-climbing'}
             onChange={() => setGoal('least-climbing')}
           />
-          Least climbing
+          {t.map.leastClimbing}
         </label>
         <label>
           <input
@@ -342,7 +344,7 @@ function RoutePlanner(props: { dataset: RoadDataset; onSave: (file: RouteFile) =
             checked={preferPaved}
             onChange={(e) => setPreferPaved(e.target.checked)}
           />
-          Paved roads where possible
+          {t.map.preferPaved}
         </label>
       </fieldset>
       <p className="actions">
@@ -352,26 +354,22 @@ function RoutePlanner(props: { dataset: RoadDataset; onSave: (file: RouteFile) =
           disabled={!from || !to || planning !== null}
           onClick={() => void plan()}
         >
-          {planning !== null ? 'Planning…' : 'Plan route'}
+          {planning !== null ? t.map.planning : t.map.planButton}
         </button>
-        {planning !== null && (
-          <span role="status">
-            Loaded {planning} {planning === 1 ? 'area' : 'areas'} of roads
-          </span>
-        )}
+        {planning !== null && <span role="status">{t.map.loadedAreas(planning)}</span>}
       </p>
       {planProblem && <p role="alert">{planProblem}</p>}
       {result && stats && (
-        <section className="plan-result" aria-label="Planned route">
+        <section className="plan-result" aria-label={t.map.planned}>
           <p data-testid="plan-result">
-            {km(stats.lengthM, 1)} km · {Math.round(stats.ascentM)} m climbing
+            {f.distanceText(stats.lengthM)} · {t.common.climbing(f.heightText(stats.ascentM))}
           </p>
           <label>
-            Name
+            {t.common.name}
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
           </label>
           <button type="button" className="primary" disabled={saving} onClick={() => void save()}>
-            Save and choose this route
+            {t.map.saveRoute}
           </button>
         </section>
       )}

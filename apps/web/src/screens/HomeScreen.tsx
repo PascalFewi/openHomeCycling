@@ -6,7 +6,7 @@ import { RecentRides } from '../components/RecentRides.tsx';
 import { WorkoutPicker } from '../components/WorkoutPicker.tsx';
 import type { SensorSession } from '../devices/useSensor.ts';
 import type { TrainerSession } from '../devices/useTrainer.ts';
-import { km } from '../format.ts';
+import { type Language, LANGUAGES, useI18n } from '../i18n/index.tsx';
 import type { FreeRideStart } from '../roads/riding.ts';
 import {
   type ImportProgress,
@@ -35,7 +35,8 @@ export function HomeScreen(props: {
   heartRate: SensorSession<number>;
   settings: Settings;
   updateSettings: (change: Partial<Settings>) => void;
-  settingsError: string | null;
+  /** Why the last change of settings did not reach the account, or null. */
+  settingsError: unknown;
   choice: RideChoice;
   onChoice: (change: Partial<RideChoice>) => void;
   workouts: WorkoutEntry[];
@@ -51,6 +52,7 @@ export function HomeScreen(props: {
   roadsAvailable: boolean;
   freeStart: FreeRideStart | null;
 }) {
+  const { t, f, errorText, language, setLanguage } = useI18n();
   const { session, heartRate, settings, updateSettings, choice, onChoice } = props;
   const [demos, setDemos] = useState<RouteSummary[]>([]);
   const [imported, setImported] = useState<RouteSummary[]>([]);
@@ -80,36 +82,56 @@ export function HomeScreen(props: {
   }, []);
 
   useEffect(() => {
-    loadDemoIndex().then(setDemos, (error: unknown) =>
-      setListError(error instanceof Error ? error.message : String(error)),
-    );
+    loadDemoIndex().then(setDemos, (error: unknown) => setListError(errorText(error)));
     void refreshImported();
-  }, [refreshImported]);
+  }, [refreshImported, errorText]);
 
-  const routes = [...imported, ...demos];
+  const routes = [
+    ...imported,
+    ...demos.map((route) => ({
+      ...route,
+      ...(t.demoRoutes as Partial<Record<string, { name: string; description: string }>>)[route.id],
+    })),
+  ];
   const selected = routes.find((r) => r.id === selectedId) ?? null;
   const flat = selectedId === FLAT_ROAD_ID;
   const free = selectedId === FREE_RIDE_ID && props.freeStart !== null;
   const workout = props.workouts.find((e) => e.workout.id === choice.workoutId)?.workout ?? null;
   const ready = (selected !== null || flat || free) && session.trainer !== null;
   const routeLabel = flat
-    ? 'the flat road'
+    ? t.home.onFlatRoad
     : free
-      ? `a free ride from ${props.freeStart!.label}`
+      ? t.home.onFreeRide(props.freeStart!.label)
       : selected?.name;
   const startLabel = props.starting
-    ? 'Loading route…'
+    ? t.home.loadingRoute
     : !routeLabel
-      ? 'Choose a route'
+      ? t.home.chooseRoute
       : workout
-        ? `Ride ${workout.name} on ${routeLabel}`
-        : `Ride ${routeLabel}`;
+        ? t.home.rideOn(workout.name, routeLabel)
+        : t.home.ride(routeLabel);
 
   return (
     <main>
-      <header>
-        <h1>openHomeCycling</h1>
-        <p>Indoor cycling on real Swiss roads.</p>
+      <header className="home-header">
+        <div>
+          <h1>openHomeCycling</h1>
+          <p>{t.home.tagline}</p>
+        </div>
+        <label>
+          <span className="visually-hidden">{t.language}</span>
+          <select
+            value={language}
+            onChange={(event) => setLanguage(event.target.value as Language)}
+            data-testid="language"
+          >
+            {Object.entries(LANGUAGES).map(([code, name]) => (
+              <option key={code} value={code} lang={code}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
       </header>
 
       {props.account}
@@ -117,20 +139,20 @@ export function HomeScreen(props: {
       <BluetoothNotice />
 
       <section aria-labelledby="trainer-heading">
-        <h2 id="trainer-heading">1. Trainer</h2>
+        <h2 id="trainer-heading">{t.home.trainer}</h2>
         <TrainerPanel session={session} />
         <SensorRow
-          label="Heart-rate strap (optional)"
+          label={t.home.heartRateStrap}
           session={heartRate}
-          value={heartRate.reading === null ? null : `${heartRate.reading} bpm`}
+          value={heartRate.reading === null ? null : `${heartRate.reading} ${t.units.bpm}`}
         />
         <p className="meta">
-          <a href="#/diagnostics">Trainer diagnostics</a>
+          <a href="#/diagnostics">{t.home.diagnostics}</a>
         </p>
       </section>
 
       <section aria-labelledby="workout-heading">
-        <h2 id="workout-heading">2. Workout</h2>
+        <h2 id="workout-heading">{t.home.workout}</h2>
         <WorkoutPicker
           entries={props.workouts}
           selectedId={choice.workoutId}
@@ -144,15 +166,10 @@ export function HomeScreen(props: {
       </section>
 
       <section aria-labelledby="route-heading">
-        <h2 id="route-heading">3. Route</h2>
-        {workout && (
-          <p className="meta">
-            A workout runs on time. If the route ends first, it starts again from the beginning. A
-            free ride never ends.
-          </p>
-        )}
+        <h2 id="route-heading">{t.home.route}</h2>
+        {workout && <p className="meta">{t.home.routesRepeat}</p>}
         {listError && <p className="notice">{listError}</p>}
-        <ul className="route-list" aria-label="Routes">
+        <ul className="route-list" aria-label={t.home.routes}>
           {props.roadsAvailable && (
             <li>
               <label className={free ? 'route selected' : 'route'}>
@@ -164,15 +181,15 @@ export function HomeScreen(props: {
                   disabled={!props.freeStart}
                   onChange={() => setSelectedId(FREE_RIDE_ID)}
                 />
-                <span className="route-name">Free ride</span>
+                <span className="route-name">{t.home.freeRide}</span>
                 <span className="route-stats">
                   {props.freeStart
-                    ? `From ${props.freeStart.label}. Choose the way at every junction.`
-                    : 'Start anywhere in Switzerland and choose the way at every junction.'}
+                    ? t.home.freeRideFrom(props.freeStart.label)
+                    : t.home.freeRideAnywhere}
                 </span>
               </label>
               <a href="#/free" className="button">
-                {props.freeStart ? 'Change start' : 'Choose where to start'}
+                {props.freeStart ? t.home.changeStart : t.home.chooseStart}
               </a>
             </li>
           )}
@@ -188,9 +205,9 @@ export function HomeScreen(props: {
                 />
                 <span className="route-name">{route.name}</span>
                 <span className="route-stats">
-                  {km(route.lengthM)} km · {Math.round(route.ascentM)} m climbing
+                  {f.distanceText(route.lengthM)} · {t.common.climbing(f.heightText(route.ascentM))}
                   {route.source === 'imported' &&
-                    (route.id.startsWith('planned-') ? ' · planned' : ' · imported')}
+                    ` · ${route.id.startsWith('planned-') ? t.home.planned : t.home.importedRoute}`}
                 </span>
                 {route.description && (
                   <span className="route-description">{route.description}</span>
@@ -204,9 +221,9 @@ export function HomeScreen(props: {
                     void routeStore.delete(route.id).then(refreshImported);
                     if (selectedId === route.id) setSelectedId(null);
                   }}
-                  aria-label={`Remove ${route.name}`}
+                  aria-label={t.home.removeRoute(route.name)}
                 >
-                  Remove
+                  {t.common.remove}
                 </button>
               )}
             </li>
@@ -220,14 +237,14 @@ export function HomeScreen(props: {
                 checked={flat}
                 onChange={() => setSelectedId(FLAT_ROAD_ID)}
               />
-              <span className="route-name">Flat road</span>
-              <span className="route-stats">No map, no climbs. Good for workouts.</span>
+              <span className="route-name">{t.home.flatRoad}</span>
+              <span className="route-stats">{t.home.flatRoadHint}</span>
             </label>
           </li>
         </ul>
         {props.roadsAvailable && (
           <p>
-            <a href="#/plan">Plan a route on the map</a>
+            <a href="#/plan">{t.home.planRoute}</a>
           </p>
         )}
         <GpxImport
@@ -238,10 +255,10 @@ export function HomeScreen(props: {
       </section>
 
       <section aria-labelledby="settings-heading">
-        <h2 id="settings-heading">4. Settings</h2>
+        <h2 id="settings-heading">{t.home.settings}</h2>
         <div className="settings">
           <NumberField
-            label="Your FTP"
+            label={t.home.ftp}
             unit="W"
             value={settings.ftpW}
             min={50}
@@ -249,25 +266,25 @@ export function HomeScreen(props: {
             onChange={(ftpW) => updateSettings({ ftpW: Math.round(ftpW) })}
           />
           <NumberField
-            label="Your weight"
-            unit="kg"
-            value={settings.riderMassKg}
-            min={30}
-            max={200}
-            onChange={(riderMassKg) => updateSettings({ riderMassKg })}
+            label={t.home.weight}
+            unit={f.weightUnit}
+            value={f.toWeight(settings.riderMassKg)}
+            min={Math.ceil(f.toWeight(30))}
+            max={Math.floor(f.toWeight(200))}
+            onChange={(weight) => updateSettings({ riderMassKg: f.fromWeight(weight) })}
           />
           <NumberField
-            label="Bike weight"
-            unit="kg"
-            value={settings.bikeMassKg}
-            min={3}
-            max={30}
-            onChange={(bikeMassKg) => updateSettings({ bikeMassKg })}
+            label={t.home.bikeWeight}
+            unit={f.weightUnit}
+            value={f.toWeight(settings.bikeMassKg)}
+            min={Math.ceil(f.toWeight(3))}
+            max={Math.floor(f.toWeight(30))}
+            onChange={(weight) => updateSettings({ bikeMassKg: f.fromWeight(weight) })}
           />
           <NumberField
-            label="Maximum heart rate (optional)"
+            label={t.home.maxHeartRate}
             optional
-            unit="bpm"
+            unit={t.units.bpm}
             value={settings.maxHeartRateBpm}
             min={100}
             max={230}
@@ -278,7 +295,7 @@ export function HomeScreen(props: {
             }
           />
           <label>
-            Trainer difficulty: <output>{Math.round(settings.trainerDifficulty * 100)} %</output>
+            {t.home.difficulty}: <output>{Math.round(settings.trainerDifficulty * 100)} %</output>
             <input
               type="range"
               min={0}
@@ -288,22 +305,35 @@ export function HomeScreen(props: {
               onChange={(event) =>
                 updateSettings({ trainerDifficulty: event.target.valueAsNumber / 100 })
               }
-              aria-label="Trainer difficulty in percent"
+              aria-label={t.home.difficultyInPercent}
             />
-            <small>
-              How much of the road's gradient you feel. At 50 %, a 10 % climb feels like 5 %. Your
-              speed always follows the real gradient.
-            </small>
+            <small>{t.home.difficultyHint}</small>
           </label>
+          <fieldset className="inline">
+            <legend>{t.home.units}</legend>
+            {(['metric', 'imperial'] as const).map((units) => (
+              <label key={units}>
+                <input
+                  type="radio"
+                  name="units"
+                  checked={settings.units === units}
+                  onChange={() => updateSettings({ units })}
+                />
+                {t.home[units]}
+              </label>
+            ))}
+          </fieldset>
         </div>
-        {props.settingsError && <p className="notice">{props.settingsError}</p>}
+        {props.settingsError !== null && (
+          <p className="notice">{t.home.notSynced(errorText(props.settingsError))}</p>
+        )}
       </section>
 
       <section aria-labelledby="start-heading">
         <h2 id="start-heading" className="visually-hidden">
-          Start
+          {t.common.start}
         </h2>
-        {!session.trainer && <p>Connect a trainer, or use the simulated one, to start.</p>}
+        {!session.trainer && <p>{t.home.connectFirst}</p>}
         {props.startError && <p className="notice">{props.startError}</p>}
         <button
           type="button"
@@ -370,6 +400,7 @@ function NumberField<T extends number | null>(props: {
 }
 
 function GpxImport({ onImported }: { onImported: (id: string) => void }) {
+  const { t, errorText } = useI18n();
   const input = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<ImportProgress | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -379,10 +410,10 @@ function GpxImport({ onImported }: { onImported: (id: string) => void }) {
     setProgress({ step: 'heights', done: 0 });
     try {
       const result = await importGpx(file, setProgress);
-      setMessage(result.warning ?? `Imported “${result.route.name}”.`);
+      setMessage(result.warning ? errorText(result.warning) : t.common.imported(result.route.name));
       onImported(result.route.id);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : String(error));
+      setMessage(errorText(error));
     } finally {
       setProgress(null);
       if (input.current) input.current.value = '';
@@ -392,7 +423,7 @@ function GpxImport({ onImported }: { onImported: (id: string) => void }) {
   return (
     <div className="import">
       <label className="button">
-        Import GPX…
+        {t.home.importGpx}
         <input
           ref={input}
           type="file"
@@ -408,8 +439,8 @@ function GpxImport({ onImported }: { onImported: (id: string) => void }) {
       {progress && (
         <span role="status">
           {progress.step === 'heights'
-            ? `Fetching heights from swisstopo… ${Math.round(progress.done * 100)} %`
-            : 'Checking bridges and tunnels…'}
+            ? t.home.fetchingHeights(String(Math.round(progress.done * 100)))
+            : t.home.checkingBridges}
         </span>
       )}
       {message && (

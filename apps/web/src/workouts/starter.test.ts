@@ -1,7 +1,13 @@
 import { validateWorkout, workoutDurationS, workoutFocus } from '@ohc/core';
 import { parseZwo, writeZwo } from '@ohc/formats';
 import { describe, expect, test } from 'vitest';
-import { STARTER_WORKOUTS } from './starter.ts';
+import { de } from '../i18n/de.ts';
+import { en } from '../i18n/en.ts';
+import { fr } from '../i18n/fr.ts';
+import { it } from '../i18n/it.ts';
+import { starterWorkouts } from './starter.ts';
+
+const STARTER_WORKOUTS = starterWorkouts(en.starter);
 
 describe.each(STARTER_WORKOUTS.map((w) => [w.name, w] as const))('%s', (_, workout) => {
   test('is a valid workout', () => {
@@ -18,6 +24,12 @@ describe.each(STARTER_WORKOUTS.map((w) => [w.name, w] as const))('%s', (_, worko
     expect(workoutDurationS(workout)).toBeGreaterThanOrEqual(600);
     expect(workoutDurationS(workout)).toBeLessThanOrEqual(7200);
   });
+});
+
+test.each(Object.entries({ de, fr, it }))('are the same workouts in %s', (_, { starter }) => {
+  const translated = starterWorkouts(starter);
+  expect(translated.map((w) => w.id)).toEqual(STARTER_WORKOUTS.map((w) => w.id));
+  for (const workout of translated) expect(validateWorkout(workout)).toEqual(workout);
 });
 
 test('ids are unique', () => {

@@ -1,6 +1,7 @@
 import { type LatLon, lv95ToWgs84, type Lv95Point } from '@ohc/geo';
 import type { GeoJSONSource, Map as MapLibreMap, StyleSpecification } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../i18n/index.tsx';
 import { ChaseCamera, type ChaseRoad, type ChaseView, viewMoved } from './chase-camera.ts';
 import {
   addLineLayers,
@@ -62,11 +63,12 @@ export function RideView3D(props: {
   distanceM: number;
   speedMps: number;
 }) {
+  const { t } = useI18n();
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const [ready, setReady] = useState(false);
   const [inTunnel, setInTunnel] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<'not-loaded' | 'not-shown' | null>(null);
   const latest = useRef(props);
   latest.current = props;
 
@@ -107,7 +109,7 @@ export function RideView3D(props: {
         });
         view3d.on('error', () => {
           // Single missing tiles are not worth reporting.
-          if (!imagesSeen) setProblem('The 3D view could not be loaded.');
+          if (!imagesSeen) setProblem('not-loaded');
         });
         view3d.on('style.load', () => {
           addLineLayers(view3d);
@@ -153,7 +155,7 @@ export function RideView3D(props: {
         };
         frame = requestAnimationFrame(draw);
       } catch {
-        if (!cancelled) setProblem('The 3D view cannot be shown in this browser.');
+        if (!cancelled) setProblem('not-shown');
       }
     })();
     return () => {
@@ -172,7 +174,12 @@ export function RideView3D(props: {
 
   return (
     <div className="map-frame">
-      <div ref={container} className="map map-3d" data-testid="view-3d" aria-label="3D view" />
+      <div
+        ref={container}
+        className="map map-3d"
+        data-testid="view-3d"
+        aria-label={t.ride.view3dLabel}
+      />
       <div
         className="rider-marker rider-marker-3d"
         style={{ top: `${RIDER_AT * 100}%` }}
@@ -180,10 +187,10 @@ export function RideView3D(props: {
       />
       {problem ? (
         <p className="map-problem" role="status">
-          {problem}
+          {problem === 'not-loaded' ? t.ride.view3dNotLoaded : t.ride.view3dNotShown}
         </p>
       ) : (
-        inTunnel && <p className="map-problem">In a tunnel</p>
+        inTunnel && <p className="map-problem">{t.ride.inTunnel}</p>
       )}
     </div>
   );

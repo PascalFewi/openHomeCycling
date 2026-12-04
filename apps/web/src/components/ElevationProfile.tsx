@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useI18n } from '../i18n/index.tsx';
 
 const WIDTH = 1000;
 const HEIGHT = 160;
@@ -12,6 +13,7 @@ export function ElevationProfile(props: {
   profile: readonly { distanceM: number; elevationM: number }[];
   distanceM: number;
 }) {
+  const { t, f } = useI18n();
   const { profile, distanceM } = props;
 
   const shape = useMemo(() => {
@@ -54,7 +56,7 @@ export function ElevationProfile(props: {
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         preserveAspectRatio="none"
         role="img"
-        aria-label={`Elevation profile from ${Math.round(shape.min)} m to ${Math.round(shape.max)} m`}
+        aria-label={t.ride.profile(f.heightText(shape.min), f.heightText(shape.max))}
       >
         <path d={shape.area} className="profile-area" />
         <path d={shape.line} className="profile-line" vectorEffect="non-scaling-stroke" />
@@ -79,8 +81,8 @@ export function ElevationProfile(props: {
         />
       </svg>
       <figcaption>
-        <span>{Math.round(shape.min)} m</span>
-        <span>{Math.round(shape.max)} m</span>
+        <span>{f.heightText(shape.min)}</span>
+        <span>{f.heightText(shape.max)}</span>
       </figcaption>
     </figure>
   );

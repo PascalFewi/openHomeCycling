@@ -1,6 +1,7 @@
 import type { LatLon } from '@ohc/geo';
 import type { GeoJSONSource, Map as MapLibreMap, Marker } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../i18n/index.tsx';
 import {
   addLineLayers,
   lineFeature,
@@ -43,6 +44,9 @@ export function SwissMap(props: {
   fit?: readonly LatLon[];
   label?: string;
 }) {
+  const { t, f } = useI18n();
+  // The map keeps the language and units it was created with.
+  const atStart = useRef({ t, units: f.units });
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const riderMarker = useRef<Marker | null>(null);
@@ -51,7 +55,7 @@ export function SwissMap(props: {
   const lastFollow = useRef(0);
   const [ready, setReady] = useState(false);
   const [follow, setFollow] = useState(true);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<'not-loaded' | 'not-shown' | null>(null);
   const onPick = useRef(props.onPick);
   onPick.current = props.onPick;
   const initial = useRef(props.position ?? props.line?.[0] ?? props.fit?.[0] ?? SWITZERLAND);
@@ -64,19 +68,24 @@ export function SwissMap(props: {
       try {
         const maplibre = await loadMapLibre();
         if (cancelled || !container.current) return;
+        const { t, units } = atStart.current;
         maplibreModule.current = maplibre;
         created = new maplibre.Map({
           container: container.current,
           style: SWISSTOPO_STYLE,
           center: [initial.current.lon, initial.current.lat],
           zoom: initialZoom.current,
+          locale: {
+            'NavigationControl.ZoomIn': t.map.zoomIn,
+            'NavigationControl.ZoomOut': t.map.zoomOut,
+          },
           attributionControl: { compact: false, customAttribution: [SWISSTOPO_CREDIT, OSM_CREDIT] },
         });
         created.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-right');
-        created.addControl(new maplibre.ScaleControl({ unit: 'metric' }), 'bottom-left');
+        created.addControl(new maplibre.ScaleControl({ unit: units }), 'bottom-left');
         // Report only a map that never loaded; single missing tiles or icons are not worth it.
         created.on('error', () => {
-          if (!created?.loaded()) setProblem('The map could not be loaded.');
+          if (!created?.loaded()) setProblem('not-loaded');
         });
         created.on('dragstart', () => setFollow(false));
         created.on('click', (event) =>
@@ -90,7 +99,7 @@ export function SwissMap(props: {
         });
         map.current = created;
       } catch {
-        if (!cancelled) setProblem('The map cannot be shown in this browser.');
+        if (!cancelled) setProblem('not-shown');
       }
     })();
     return () => {
@@ -144,7 +153,7 @@ export function SwissMap(props: {
     if (!riderMarker.current) {
       const dot = document.createElement('div');
       dot.className = 'rider-marker';
-      dot.setAttribute('aria-label', 'Your position');
+      dot.setAttribute('aria-label', atStart.current.t.map.yourPosition);
       riderMarker.current = new maplibre.Marker({ element: dot, rotationAlignment: 'map' })
         .setLngLat([position.lon, position.lat])
         .addTo(map.current);
@@ -162,12 +171,12 @@ export function SwissMap(props: {
       <div ref={container} className="map" data-testid="map" aria-label={props.label} />
       {position && !follow && (
         <button type="button" className="map-follow" onClick={() => setFollow(true)}>
-          Follow rider
+          {t.map.followRider}
         </button>
       )}
       {problem && (
         <p className="map-problem" role="status">
-          {problem}
+          {problem === 'not-loaded' ? t.map.notLoaded : t.map.notShown}
         </p>
       )}
     </div>

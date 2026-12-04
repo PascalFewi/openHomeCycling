@@ -24,6 +24,15 @@ header h1 {
   margin-bottom: 0;
 }
 
+.home-header {
+  display: flex;
+  /* On a phone the language goes above the title. */
+  flex-wrap: wrap-reverse;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
 header p {
   margin-top: 0;
   color: var(--muted);
@@ -175,12 +184,14 @@ label.button {
 
 .route-list li {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 0.75rem;
 }
 
 .route {
-  flex: 1;
+  /* Wide enough to read; on a phone the button beside it goes below. */
+  flex: 1 1 16rem;
   display: grid;
   grid-template-columns: auto 1fr;
   column-gap: 0.6rem;

@@ -15,6 +15,21 @@ describe('sanitizeSettings', () => {
   });
 });
 
+describe('units', () => {
+  test('are metric unless imperial was chosen', () => {
+    expect(sanitizeSettings({}).units).toBe('metric');
+    expect(sanitizeSettings({ units: 'furlongs' }).units).toBe('metric');
+    expect(sanitizeSettings({ units: 'imperial' }).units).toBe('imperial');
+  });
+
+  test('may be missing over the network, but not wrong', () => {
+    const before: Record<string, unknown> = { ...DEFAULT_SETTINGS };
+    delete before.units;
+    expect(validateSettings(before)).toEqual(DEFAULT_SETTINGS);
+    expect(() => validateSettings({ ...DEFAULT_SETTINGS, units: 'furlongs' })).toThrow(/units/);
+  });
+});
+
 describe('validateSettings', () => {
   test('accepts a complete set and drops unknown fields', () => {
     const valid = { ...DEFAULT_SETTINGS, maxHeartRateBpm: 190 };

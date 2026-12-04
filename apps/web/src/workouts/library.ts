@@ -3,7 +3,8 @@ import { parseZwo, writeZwo } from '@ohc/formats';
 import type { Visibility } from '@ohc/server/api';
 import { download, slug } from '../download.ts';
 import type { Stores } from '../storage/stores.ts';
-import { STARTER_WORKOUTS } from './starter.ts';
+import type { Messages } from '../i18n/index.tsx';
+import { starterWorkouts } from './starter.ts';
 
 export interface WorkoutEntry {
   workout: Workout;
@@ -19,7 +20,7 @@ export interface WorkoutEntry {
 }
 
 /** The rider's workouts by name, then the ones they saved, then the starter set. */
-export async function listWorkouts(stores: Stores): Promise<WorkoutEntry[]> {
+export async function listWorkouts(stores: Stores, t: Messages): Promise<WorkoutEntry[]> {
   let mine: WorkoutEntry[] = [];
   let saved: WorkoutEntry[] = [];
   try {
@@ -46,7 +47,7 @@ export async function listWorkouts(stores: Stores): Promise<WorkoutEntry[]> {
   return [
     ...mine,
     ...saved,
-    ...STARTER_WORKOUTS.map((workout) => ({ workout, source: 'starter' as const })),
+    ...starterWorkouts(t.starter).map((workout) => ({ workout, source: 'starter' as const })),
   ];
 }
 
@@ -54,11 +55,11 @@ function newId(): string {
   return `workout-${crypto.randomUUID()}`;
 }
 
-export function blankWorkout(): Workout {
+export function blankWorkout(t: Messages): Workout {
   return {
     version: WORKOUT_VERSION,
     id: newId(),
-    name: 'New workout',
+    name: t.workouts.new,
     description: '',
     author: '',
     tags: [],
@@ -72,11 +73,11 @@ export function blankWorkout(): Workout {
 }
 
 /** An editable copy with a new id. Fitness-test status is not copied, since the steps may change. */
-export function copyWorkout(workout: Workout): Workout {
+export function copyWorkout(workout: Workout, t: Messages): Workout {
   const copy: Workout = {
     ...structuredClone(workout),
     id: newId(),
-    name: `${workout.name} (copy)`,
+    name: t.workouts.copyName(workout.name),
   };
   delete copy.test;
   return copy;

@@ -291,6 +291,7 @@ describe('settings', () => {
       maxHeartRateBpm: 188,
       trainerDifficulty: 0.7,
       maxTrainerGrade: 0.12,
+      units: 'imperial',
     };
     expect(await admin.json('PUT', '/api/v1/me/settings', settings)).toEqual({ settings });
     expect(await admin.json('GET', '/api/v1/me')).toMatchObject({ hasSettings: true, settings });

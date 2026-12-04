@@ -1,16 +1,16 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { ApiError } from '../api/client.ts';
+import { useI18n } from '../i18n/index.tsx';
 import { browserData } from '../storage/db.ts';
 import { useStores } from '../storage/stores.ts';
 import type { Account } from './useAccount.ts';
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
  * Sign in or create an account on this server. Shown only when the app is served by an
  * openHomeCycling server; on a static host there is nothing to sign in to.
  */
 export function AccountPanel({ account, invite }: { account: Account; invite: string | null }) {
+  const { t } = useI18n();
   const { state } = account;
   if (state.status === 'checking' || state.status === 'no-server') return null;
 
@@ -19,14 +19,14 @@ export function AccountPanel({ account, invite }: { account: Account; invite: st
     return (
       <section aria-labelledby="account-heading" className="account">
         <h2 id="account-heading" className="visually-hidden">
-          Account
+          {t.account.title}
         </h2>
         <p>
-          Signed in as <strong data-testid="signed-in-as">{user.username}</strong>
-          {user.role === 'admin' && ' (admin)'}. Your workouts, rides and settings are kept on this
-          server. <a href="#/account">Account</a> ·{' '}
+          {t.account.signedInAs} <strong data-testid="signed-in-as">{user.username}</strong>
+          {user.role === 'admin' && ` (${t.common.admin})`}. {t.account.keptHere}{' '}
+          <a href="#/account">{t.account.title}</a> ·{' '}
           <button type="button" className="link" onClick={() => void account.signOut()}>
-            Sign out
+            {t.account.signOut}
           </button>
         </p>
         <CopyBrowserData userId={user.id} />
@@ -42,6 +42,7 @@ function SignInForm(props: {
   invite: string | null;
   signup: 'first-user' | 'open' | 'invite';
 }) {
+  const { t, errorText } = useI18n();
   const { account, invite, signup } = props;
   const canCreate = signup !== 'invite' || invite !== null;
   const [mode, setMode] = useState<'sign-in' | 'create'>(
@@ -61,7 +62,7 @@ function SignInForm(props: {
       else await account.signIn(username.trim(), password);
       if (invite) history.replaceState(null, '', location.pathname);
     } catch (e) {
-      setError(message(e));
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -69,16 +70,13 @@ function SignInForm(props: {
 
   return (
     <section aria-labelledby="account-heading" className="account">
-      <h2 id="account-heading">{mode === 'create' ? 'Create an account' : 'Sign in'}</h2>
+      <h2 id="account-heading">{mode === 'create' ? t.account.create : t.account.signIn}</h2>
       <p className="meta">
-        {signup === 'first-user'
-          ? 'This server has no accounts yet. The first one becomes the admin.'
-          : 'Sign in to keep your workouts and rides on this server and share workouts with others here.'}{' '}
-        Or just ride: without an account everything stays in this browser.
+        {signup === 'first-user' ? t.account.firstUser : t.account.why} {t.account.orJustRide}
       </p>
       <form className="sign-in" onSubmit={(event) => void submit(event)}>
         <label>
-          Username
+          {t.account.username}
           <input
             name="username"
             autoComplete="username"
@@ -88,7 +86,7 @@ function SignInForm(props: {
           />
         </label>
         <label>
-          Password
+          {t.account.password}
           <input
             name="password"
             type="password"
@@ -100,24 +98,22 @@ function SignInForm(props: {
           />
         </label>
         <button type="submit" className="primary" disabled={busy}>
-          {mode === 'create' ? 'Create account' : 'Sign in'}
+          {mode === 'create' ? t.account.createButton : t.account.signIn}
         </button>
         {signup !== 'first-user' &&
           (mode === 'create' ? (
             <button type="button" className="link" onClick={() => setMode('sign-in')}>
-              I have an account
+              {t.account.haveAccount}
             </button>
           ) : canCreate ? (
             <button type="button" className="link" onClick={() => setMode('create')}>
-              Create an account
+              {t.account.create}
             </button>
           ) : (
-            <span className="meta">New here? Ask the admin for an invite link.</span>
+            <span className="meta">{t.account.askAdmin}</span>
           ))}
       </form>
-      {mode === 'create' && (
-        <p className="meta">At least 8 characters. A long phrase is easier to remember.</p>
-      )}
+      {mode === 'create' && <p className="meta">{t.account.passwordHint}</p>}
       {error && (
         <p className="notice" role="alert">
           {error}
@@ -134,6 +130,7 @@ const copiedKey = (userId: string) => `ohc.copied-to.${userId}`;
  * The browser keeps its copies, so signing out leaves them where they were.
  */
 function CopyBrowserData({ userId }: { userId: string }) {
+  const { t, errorText } = useI18n();
   const stores = useStores();
   const [counts, setCounts] = useState<{ workouts: number; rides: number } | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -182,13 +179,10 @@ function CopyBrowserData({ userId }: { userId: string }) {
         await attempt(() => stores.workouts.put(workout, 'private'));
       }
       for (const ride of await browserData.rides()) await attempt(() => stores.rides.put(ride));
-      done(
-        `Copied ${copied} item${copied === 1 ? '' : 's'} to your account.` +
-          (skipped > 0 ? ` ${skipped} already belonged to another account and were skipped.` : ''),
-      );
+      done(t.account.copied(copied) + (skipped > 0 ? ` ${t.account.skipped(skipped)}` : ''));
       window.dispatchEvent(new Event('ohc:data-changed'));
     } catch (error) {
-      setStatus(`Copying stopped: ${message(error)} Try again later.`);
+      setStatus(t.account.copyStopped(errorText(error)));
     } finally {
       setBusy(false);
     }
@@ -198,13 +192,12 @@ function CopyBrowserData({ userId }: { userId: string }) {
     <div className="notice" role="status">
       {counts ? (
         <>
-          This browser has {counts.workouts} workout{counts.workouts === 1 ? '' : 's'} and{' '}
-          {counts.rides} ride{counts.rides === 1 ? '' : 's'} from before you signed in.{' '}
+          {t.account.browserHas(counts.workouts, counts.rides)}{' '}
           <button type="button" disabled={busy} onClick={() => void copy()}>
-            Copy them to my account
+            {t.account.copyThem}
           </button>{' '}
           <button type="button" className="link" onClick={() => done('')}>
-            No thanks
+            {t.account.noThanks}
           </button>
           {status && <p>{status}</p>}
         </>

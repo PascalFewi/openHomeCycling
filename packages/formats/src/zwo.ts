@@ -274,7 +274,7 @@ function readStep(
   }
 
   const durationS = readDuration(a.duration);
-  if (durationS === undefined) return missing('a Duration');
+  if (durationS === undefined) return missing('Duration');
 
   switch (name) {
     case 'freeride':

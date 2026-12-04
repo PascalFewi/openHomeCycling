@@ -7,6 +7,7 @@ import { useAccount } from './account/useAccount.ts';
 import { createHeartRateMonitor } from './components/devices.tsx';
 import { useSensor } from './devices/useSensor.ts';
 import { useTrainer } from './devices/useTrainer.ts';
+import { UnitsContext, useI18n } from './i18n/index.tsx';
 import type { FinishedRide } from './ride/export.ts';
 import type { RideSetup } from './ride/useRideSession.ts';
 import { loadRouteFile, type RouteSummary } from './routes/catalog.ts';
@@ -69,14 +70,13 @@ function usePage(): [Page, (hash: string) => void] {
   return [useMemo(() => parsePage(hash), [hash]), go];
 }
 
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 /**
  * The app shell. Devices, settings and the rider's choices live here so they survive moving
  * between screens; a trainer stays connected from the home screen through the ride to the
  * summary. Signed in to a server, workouts and rides are kept there; otherwise in the browser.
  */
 export function App() {
+  const { t, errorText } = useI18n();
   const [entries, setEntries] = useState<string[]>([]);
   const log = useCallback((message: string) => {
     const time = new Date().toLocaleTimeString();
@@ -107,10 +107,10 @@ export function App() {
 
   const refreshWorkouts = useCallback(
     async (selectId?: string | null) => {
-      setWorkouts(await listWorkouts(stores));
+      setWorkouts(await listWorkouts(stores, t));
       if (selectId !== undefined) setChoice((c) => ({ ...c, workoutId: selectId }));
     },
-    [stores],
+    [stores, t],
   );
   useEffect(() => {
     void refreshWorkouts();
@@ -140,21 +140,24 @@ export function App() {
           const freeRide = {
             path,
             network: dataset.network,
-            name: `Free ride from ${freeStart.label}`,
+            name: t.ride.nameFreeRide(freeStart.label),
             attribution: dataset.attribution,
           };
           setScreen({ name: 'ride', setup: { route: null, workout, freeRide } });
           return;
         }
-        const route = summary ? prepareRoute(await loadRouteFile(summary)) : null;
+        // The bundled routes have translated names; the file has the English one.
+        const route = summary
+          ? { ...prepareRoute(await loadRouteFile(summary)), name: summary.name }
+          : null;
         setScreen({ name: 'ride', setup: { route, workout } });
       } catch (error) {
-        setStartError(message(error));
+        setStartError(errorText(error));
       } finally {
         setStarting(false);
       }
     },
-    [freeStart],
+    [freeStart, t, errorText],
   );
 
   const finishRide = useCallback(
@@ -170,13 +173,13 @@ export function App() {
           if (stores.kind === 'browser') return show({ where: 'nowhere' });
           // The server is away: keep the ride here rather than lose it.
           browserRides.put(stored).then(
-            () => show({ where: 'browser-instead', reason: message(error) }),
+            () => show({ where: 'browser-instead', reason: errorText(error) }),
             () => show({ where: 'nowhere' }),
           );
         },
       );
     },
-    [stores],
+    [stores, errorText],
   );
 
   const home = () => {
@@ -241,7 +244,7 @@ export function App() {
             }}
             onCopy={(workout) => {
               go('');
-              edit(copyWorkout(workout), 'private');
+              edit(copyWorkout(workout, t), 'private');
             }}
           />
         );
@@ -300,9 +303,9 @@ export function App() {
             onChoice={(change) => setChoice((c) => ({ ...c, ...change }))}
             workouts={allWorkouts}
             onWorkoutsChanged={(selectId) => void refreshWorkouts(selectId)}
-            onNewWorkout={() => edit(blankWorkout(), 'private')}
+            onNewWorkout={() => edit(blankWorkout(t), 'private')}
             onEditWorkout={(entry) => edit(entry.workout, entry.visibility ?? null)}
-            onCopyWorkout={(workout) => edit(copyWorkout(workout), 'private')}
+            onCopyWorkout={(workout) => edit(copyWorkout(workout, t), 'private')}
             onStart={(route, workout) => void startRide(route, workout)}
             starting={starting}
             startError={startError}
@@ -313,5 +316,9 @@ export function App() {
     }
   };
 
-  return <StoresContext.Provider value={stores}>{content()}</StoresContext.Provider>;
+  return (
+    <UnitsContext.Provider value={settings.units}>
+      <StoresContext.Provider value={stores}>{content()}</StoresContext.Provider>
+    </UnitsContext.Provider>
+  );
 }

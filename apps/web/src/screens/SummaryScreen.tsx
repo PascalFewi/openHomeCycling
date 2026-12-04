@@ -1,7 +1,8 @@
 import { rampTestFtpW } from '@ohc/core';
 import { useState } from 'react';
 import { Reading } from '../components/devices.tsx';
-import { clock, km, kmh } from '../format.ts';
+import { clock } from '../format.ts';
+import { useI18n } from '../i18n/index.tsx';
 import { downloadFit, downloadGpx, type FinishedRide } from '../ride/export.ts';
 
 export type RideSaved =
@@ -15,6 +16,7 @@ export function SummaryScreen(props: {
   onSetFtp: (ftpW: number) => void;
   onDone: () => void;
 }) {
+  const { t, f } = useI18n();
   const { ride } = props;
   const { summary, track } = ride;
   const hasData = ride.recording.samples.length > 0;
@@ -24,23 +26,23 @@ export function SummaryScreen(props: {
   return (
     <main>
       <header>
-        <h1>Ride complete</h1>
+        <h1>{t.summary.title}</h1>
         <p>{ride.routeName}</p>
       </header>
 
       {ride.test === 'ramp' && (
         <section aria-labelledby="test-heading">
-          <h2 id="test-heading">Ramp test result</h2>
+          <h2 id="test-heading">{t.summary.testResult}</h2>
           {testFtpW === null ? (
-            <p>The test needs at least one minute of riding to estimate your FTP.</p>
+            <p>{t.summary.testTooShort}</p>
           ) : (
             <>
               <p>
-                Estimated FTP: <strong data-testid="test-ftp">{testFtpW}</strong> W (75 % of your
-                best minute). Your current setting is {props.ftpW} W.
+                {t.summary.estimated} <strong data-testid="test-ftp">{testFtpW}</strong> W{' '}
+                {t.summary.estimatedHow(String(props.ftpW))}
               </p>
               {ftpSet ? (
-                <p role="status">Your FTP is now {testFtpW} W.</p>
+                <p role="status">{t.summary.ftpSet(String(testFtpW))}</p>
               ) : (
                 <button
                   type="button"
@@ -49,7 +51,7 @@ export function SummaryScreen(props: {
                     setFtpSet(true);
                   }}
                 >
-                  Use {testFtpW} W as my FTP
+                  {t.summary.useFtp(String(testFtpW))}
                 </button>
               )}
             </>
@@ -58,35 +60,36 @@ export function SummaryScreen(props: {
       )}
 
       <section aria-labelledby="summary-heading">
-        <h2 id="summary-heading">Summary</h2>
+        <h2 id="summary-heading">{t.summary.summary}</h2>
         <dl className="readings">
           <Reading
-            label="Distance"
-            unit="km"
+            label={t.ride.distance}
+            unit={f.distanceUnit}
             testId="summary-distance"
-            value={km(summary.distanceM, 2)}
+            value={f.distance(summary.distanceM, 2)}
           />
-          <Reading label="Moving time" unit="" value={clock(summary.movingS)} />
-          <Reading label="Average speed" unit="km/h" value={kmh(summary.avgSpeedMps)} />
-          <Reading label="Average power" unit="W" value={summary.avgPowerW} />
-          <Reading label="Max power" unit="W" value={summary.maxPowerW} />
-          <Reading label="Climbed" unit="m" value={Math.round(summary.ascentM)} />
-          <Reading label="Work" unit="kJ" value={summary.workKJ} />
+          <Reading label={t.summary.movingTime} unit="" value={clock(summary.movingS)} />
+          <Reading
+            label={t.summary.averageSpeed}
+            unit={f.speedUnit}
+            value={f.speed(summary.avgSpeedMps)}
+          />
+          <Reading label={t.summary.averagePower} unit="W" value={summary.avgPowerW} />
+          <Reading label={t.summary.maxPower} unit="W" value={summary.maxPowerW} />
+          <Reading label={t.ride.climbed} unit={f.heightUnit} value={f.height(summary.ascentM)} />
+          <Reading label={t.summary.work} unit="kJ" value={summary.workKJ} />
         </dl>
       </section>
 
       <section aria-labelledby="export-heading">
-        <h2 id="export-heading">Save your ride</h2>
+        <h2 id="export-heading">{t.summary.save}</h2>
         <p>
-          Upload the FIT file to Strava, intervals.icu, TrainingPeaks or Garmin Connect.{' '}
-          {props.saved?.where === 'browser' &&
-            'The ride is also kept in this browser under Recent rides on the home screen.'}
-          {props.saved?.where === 'account' &&
-            'The ride is also kept in your account under Recent rides on the home screen.'}
+          {t.summary.upload}
+          {props.saved?.where === 'browser' && t.summary.keptInBrowser}
+          {props.saved?.where === 'account' && t.summary.keptInAccount}
           {props.saved?.where === 'browser-instead' &&
-            `The ride could not be saved to your account (${props.saved.reason}), so it is kept in this browser instead. Download the FIT file to be safe.`}
-          {props.saved?.where === 'nowhere' &&
-            'The ride could not be kept in this browser, so download it before you leave this page.'}
+            t.summary.keptInBrowserInstead(props.saved.reason)}
+          {props.saved?.where === 'nowhere' && t.summary.keptNowhere}
         </p>
         <div className="actions">
           <button
@@ -95,7 +98,7 @@ export function SummaryScreen(props: {
             disabled={!hasData}
             onClick={() => downloadFit(ride)}
           >
-            Download FIT
+            {t.summary.downloadFit}
           </button>
           {track && (
             <button
@@ -103,18 +106,16 @@ export function SummaryScreen(props: {
               disabled={!hasData}
               onClick={() => downloadGpx({ ...ride, track })}
             >
-              Download GPX
+              {t.summary.downloadGpx}
             </button>
           )}
         </div>
-        {!hasData && <p>Nothing was recorded.</p>}
-        {!track && hasData && (
-          <p className="meta">This ride had no map, so there is no GPX file; FIT has everything.</p>
-        )}
+        {!hasData && <p>{t.summary.nothing}</p>}
+        {!track && hasData && <p className="meta">{t.summary.noGpx}</p>}
       </section>
 
       <button type="button" onClick={props.onDone}>
-        Done
+        {t.summary.done}
       </button>
     </main>
   );
