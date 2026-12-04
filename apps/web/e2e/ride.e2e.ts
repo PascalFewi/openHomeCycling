@@ -130,7 +130,10 @@ test('the 3D view is remembered, and the ride goes on when it cannot load', asyn
   await page.getByRole('button', { name: '3D', exact: true }).click();
   await open();
   await expect(page.getByTestId('view-3d')).toBeVisible();
-  await expect(page.getByText(/^The 3D view (could not be loaded|cannot be shown)/)).toBeVisible();
+  // Without a graphics card, as in CI, the 3D view takes several seconds to start.
+  await expect(page.getByText(/^The 3D view (could not be loaded|cannot be shown)/)).toBeVisible({
+    timeout: 20_000,
+  });
 
   await page.getByRole('button', { name: 'Start' }).click();
   await expect
