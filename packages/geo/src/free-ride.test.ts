@@ -50,7 +50,6 @@ describe('free riding', () => {
     expect(junction.options.map((o) => Math.round(o.turnDeg))).toEqual([-90, 0, 90]);
     expect(junction.options.map((o) => o.name)).toEqual(['Column 2', 'Row 1', 'Column 2']);
     expect(junction.selected.turnDeg).toBeCloseTo(0);
-    expect(junction.locked).toBe(false);
   });
 
   test('takes the rider’s pick, until the junction is close', async () => {
@@ -65,10 +64,40 @@ describe('free riding', () => {
     expect(endNode(ride.legs[1]!)).toBe(2 * SIZE + 2); // went north
 
     const late = 700 - LOCK_BEFORE_M + 1;
-    expect(ride.nextJunction(late)!.locked).toBe(true);
-    const right = ride.nextJunction(late)!.options[2]!;
+    const right = ride.nextJunction(late - 2)!.options[2]!;
+    expect(ride.nextJunction(late)!.atM).toBeCloseTo(1700, 0); // already the one after it
     expect(ride.choose(late, right)).toBe(false);
     expect(ride.legs[1]!.edge.name).toBe('Column 2');
+  });
+
+  test('of two junctions 20 m apart, the second can be decided after missing the first', async () => {
+    // East along Main, with side roads north at 100 m and 120 m; Main changes surface at 60 m.
+    const at = (e: number, n = 0) => ({ e: ORIGIN.e + e, n: ORIGIN.n + n });
+    const edges: TestEdge[] = [
+      { id: 0, u: 0, v: 1, points: [at(0), at(60)], name: 'Main' },
+      { id: 1, u: 1, v: 2, points: [at(60), at(100)], name: 'Main', surface: 'gravel' },
+      { id: 2, u: 2, v: 3, points: [at(100), at(120)], name: 'Main' },
+      { id: 3, u: 3, v: 4, points: [at(120), at(600)], name: 'Main' },
+      { id: 4, u: 2, v: 5, points: [at(100), at(100, 400)], name: 'First' },
+      { id: 5, u: 3, v: 6, points: [at(120), at(120, 400)], name: 'Second' },
+    ];
+    const network = new RoadNetwork(new MemoryRoadSource(edges));
+    await network.loadAround(ORIGIN, 1000);
+    const ride = new FreeRide(network, network.nearest(ORIGIN, 10)!, true);
+    await planFully(ride, network, 500);
+
+    // The change of surface is not a junction.
+    const first = ride.nextJunction(0)!;
+    expect(first.atM).toBeCloseTo(100, 0);
+    expect(first.options.map((o) => o.name)).toEqual(['First', 'Main']);
+
+    // Too late for the first: the second is offered, and can be taken.
+    const second = ride.nextJunction(97)!;
+    expect(second.atM).toBeCloseTo(120, 0);
+    expect(ride.choose(97, first.options[0]!)).toBe(false);
+    expect(ride.choose(97, second.options[0]!)).toBe(true);
+    await planFully(ride, network, 500);
+    expect(ride.legs.map((l) => l.edge.name)).toEqual(['Main', 'Main', 'Main', 'Second']);
   });
 
   test('turns round at a dead end', async () => {

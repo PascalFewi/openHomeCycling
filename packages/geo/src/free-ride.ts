@@ -27,14 +27,15 @@ export interface Junction {
   options: TurnOption[];
   /** The option the path takes now. */
   selected: TurnOption;
-  /** Whether the rider can no longer change it. */
-  locked: boolean;
 }
 
 /** How far ahead the path is planned. Enough to see the profile and load tiles in time. */
 export const PLAN_AHEAD_M = 2000;
-/** Closer than this to a junction, its choice is fixed, so the profile under the rider stays put. */
-export const LOCK_BEFORE_M = 50;
+/**
+ * Closer than this to a junction, its choice is fixed and the rider decides the one after it.
+ * Short, so that of two junctions in quick succession the second can still be decided.
+ */
+export const LOCK_BEFORE_M = 5;
 /** A road with the same name counts as straight on if it turns less than this. */
 const SAME_NAME_MAX_TURN_DEG = 60;
 /** How far into a road its direction is measured, so a kink at the junction does not decide it. */
@@ -179,26 +180,37 @@ export class FreeRide extends RoadPath {
     return { plannedM: this.plannedM, needsNode: null };
   }
 
-  /** The next junction ahead of `distanceM` with its options, if the path is planned that far. */
+  /**
+   * The next junction the rider can still decide: the first one ahead that is not too close and
+   * has more than one way on. A dead end counts too, so the rider sees it coming. Places where
+   * only the name or the surface changes are passed over. Null if there is none on the road
+   * planned so far.
+   */
   nextJunction(distanceM: number): Junction | null {
-    const legIndex = this.legIndexAt(distanceM);
-    const leg = this.legList[legIndex]!;
-    const next = this.legList[legIndex + 1];
-    if (!next) return null;
-    const atM = leg.startM + leg.edge.lengthM;
-    const options = turnOptions(this.#network, leg);
-    const selected =
-      options.find((o) => o.edge.id === next.edge.id && o.forward === next.forward) ?? options[0]!;
-    return { atM, legIndex, options, selected, locked: atM - distanceM < LOCK_BEFORE_M };
+    for (let legIndex = this.legIndexAt(distanceM); ; legIndex++) {
+      const leg = this.legList[legIndex]!;
+      const next = this.legList[legIndex + 1];
+      if (!next) return null;
+      const atM = leg.startM + leg.edge.lengthM;
+      if (atM - distanceM < LOCK_BEFORE_M) continue;
+      const options = turnOptions(this.#network, leg);
+      const selected =
+        options.find((o) => o.edge.id === next.edge.id && o.forward === next.forward) ??
+        options[0]!;
+      if (options.length > 1 || selected.uTurn) return { atM, legIndex, options, selected };
+    }
   }
 
   /**
-   * Take another road at the next junction; plan again afterwards. Returns false if the
-   * junction is already too close to change.
+   * Take another road at the next junction; plan again afterwards. Returns false if the option
+   * is not one of that junction's, because its own junction has become too close to change.
    */
   choose(distanceM: number, option: TurnOption): boolean {
     const junction = this.nextJunction(distanceM);
-    if (!junction || junction.locked) return false;
+    if (
+      !junction?.options.some((o) => o.edge.id === option.edge.id && o.forward === option.forward)
+    )
+      return false;
     this.#picks.set(junction.legIndex, option);
     for (const index of [...this.#picks.keys()]) {
       if (index > junction.legIndex) this.#picks.delete(index);

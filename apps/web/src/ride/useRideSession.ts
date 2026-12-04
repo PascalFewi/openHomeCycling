@@ -85,7 +85,7 @@ function freeRideCourse(path: FreeRide, name: string): Course {
 
 export interface FreeRideSession {
   path: FreeRide;
-  /** The next junction ahead, or null while the road ahead is being loaded. */
+  /** The next junction the rider can decide, or null if none is planned yet. */
   junction: Junction | null;
   /** Take another road at the next junction. */
   choose: (option: TurnOption) => void;
@@ -201,12 +201,15 @@ export function useRideSession(options: {
       if (free?.path.choose(ride.state.distanceM, option)) {
         // The junction's roads are loaded, so the chosen road is added at once; the rest of
         // the road ahead may need tiles and follows in the background.
+        // The junction can be close, so the engine gets the new road right away.
         free.path.plan(ride.state.distanceM + PLAN_AHEAD_M);
+        ride.setCourse(freeRideCourse(free.path, name));
+        setFreeVersion((v) => v + 1);
         setJunction(free.path.nextJunction(ride.state.distanceM));
         void replan();
       }
     },
-    [free, ride, replan],
+    [free, ride, name, replan],
   );
   const [player] = useState(() =>
     setup.workout ? new WorkoutPlayer(setup.workout, { ftpW: settings.ftpW }) : null,

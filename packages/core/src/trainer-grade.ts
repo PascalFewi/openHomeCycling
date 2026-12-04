@@ -18,6 +18,11 @@ export interface TrainerGradeOptions {
   threshold?: number;
   /** Shortest time between two updates, in seconds. Default 1. */
   minIntervalS?: number;
+  /**
+   * Largest change in one update, as a fraction, so a sudden change of road is eased in over a
+   * few updates. Default 0.02 (2 %).
+   */
+  maxStep?: number;
 }
 
 export class TrainerGradeController {
@@ -26,6 +31,7 @@ export class TrainerGradeController {
   readonly minGrade: number;
   readonly #threshold: number;
   readonly #minIntervalS: number;
+  readonly #maxStep: number;
 
   #sent: number | null = null;
   #sentAtS = Number.NEGATIVE_INFINITY;
@@ -36,6 +42,7 @@ export class TrainerGradeController {
     this.minGrade = options.minGrade ?? -0.1;
     this.#threshold = options.threshold ?? 0.001;
     this.#minIntervalS = options.minIntervalS ?? 1;
+    this.#maxStep = options.maxStep ?? 0.02;
     if (!(this.difficulty >= 0 && this.difficulty <= 1)) {
       throw new RangeError('difficulty must be between 0 and 1');
     }
@@ -58,9 +65,10 @@ export class TrainerGradeController {
     const felt = this.feltGrade(roadGrade);
     if (this.#sent !== null && Math.abs(felt - this.#sent) < this.#threshold) return null;
     if (timeS - this.#sentAtS < this.#minIntervalS) return null;
-    this.#sent = felt;
+    const last = this.#sent ?? felt;
+    this.#sent = Math.max(last - this.#maxStep, Math.min(last + this.#maxStep, felt));
     this.#sentAtS = timeS;
-    return felt;
+    return this.#sent;
   }
 
   /** Forget what was sent, so the next update is sent regardless. Use after a reconnection. */

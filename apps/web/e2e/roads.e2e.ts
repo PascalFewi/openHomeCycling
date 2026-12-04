@@ -37,7 +37,7 @@ test('free ride from Linthal, choosing the way at a junction', async ({ page }) 
 
   // Take a road the path would not take, at a junction that is not too close.
   await expect(async () => {
-    const other = ways.locator('button[aria-pressed="false"]:not([disabled])').first();
+    const other = ways.locator('button[aria-pressed="false"]').first();
     await expect(other).toBeVisible({ timeout: 500 });
     const label = (await other.getAttribute('aria-label'))!;
     await other.click();

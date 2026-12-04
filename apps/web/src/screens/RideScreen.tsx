@@ -335,11 +335,14 @@ function turnWords(option: TurnOption): string {
 }
 
 function TurnPanel(props: { free: FreeRideSession; distanceM: number }) {
-  const { junction, choose } = props.free;
+  const { junction, choose, path } = props.free;
+  const aheadM = path.plannedM - props.distanceM;
   if (!junction) {
     return (
       <section className="turns" aria-label="Next junction">
-        <p className="meta">Loading the road ahead…</p>
+        <p className="meta">
+          {aheadM > 500 ? `No junction in the next ${km(aheadM, 1)} km` : 'Loading the road ahead…'}
+        </p>
       </section>
     );
   }
@@ -350,7 +353,6 @@ function TurnPanel(props: { free: FreeRideSession; distanceM: number }) {
       <p className="turns-distance" data-testid="junction-distance">
         {single && junction.selected.uTurn ? 'Road ends' : 'Junction'} in{' '}
         {toGo >= 1000 ? `${km(toGo, 1)} km` : `${Math.round(toGo / 10) * 10} m`}
-        {junction.locked && !single && ' · keep going'}
       </p>
       <div className="turn-options" role="group" aria-label="Which way">
         {junction.options.map((option) => {
@@ -362,7 +364,6 @@ function TurnPanel(props: { free: FreeRideSession; distanceM: number }) {
               className={selected ? 'turn-option selected' : 'turn-option'}
               aria-pressed={selected}
               aria-label={`${turnWords(option)} onto ${roadName(option)}`}
-              disabled={junction.locked && !selected}
               onClick={() => choose(option)}
             >
               <span className="turn-arrow" aria-hidden="true">
@@ -387,7 +388,7 @@ function TurnPanel(props: { free: FreeRideSession; distanceM: number }) {
 /** Arrow keys pick the road at the next junction: the next one to the left or right, or straight on. */
 function pickByKey(free: FreeRideSession, code: string): void {
   const junction = free.junction;
-  if (!junction || junction.locked) return;
+  if (!junction) return;
   const { options, selected } = junction;
   const index = options.indexOf(selected);
   let next: TurnOption | undefined;

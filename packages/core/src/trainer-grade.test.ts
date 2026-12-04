@@ -43,8 +43,20 @@ describe('update', () => {
   test('waits at least the minimum interval between updates', () => {
     const controller = new TrainerGradeController({ difficulty: 1, minIntervalS: 1 });
     controller.update(0.01, 10);
-    expect(controller.update(0.03, 10.5)).toBeNull();
-    expect(controller.update(0.04, 11)).toBeCloseTo(0.04);
+    expect(controller.update(0.02, 10.5)).toBeNull();
+    expect(controller.update(0.025, 11)).toBeCloseTo(0.025);
+  });
+
+  test('eases into a sudden change, up or down', () => {
+    const controller = new TrainerGradeController({ difficulty: 1 });
+    controller.update(0, 0);
+    expect([1, 2, 3, 4].map((t) => controller.update(0.05, t))).toEqual([
+      expect.closeTo(0.02),
+      expect.closeTo(0.04),
+      expect.closeTo(0.05),
+      null,
+    ]);
+    expect(controller.update(0, 5)).toBeCloseTo(0.03);
   });
 
   test('a capped grade is not resent while the road stays steeper than the cap', () => {
